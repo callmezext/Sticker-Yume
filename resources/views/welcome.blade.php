@@ -826,11 +826,11 @@
     </main>
 
     <!-- Floating Centered Bottom Pill Dock -->
-    <nav class="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-[max(env(safe-area-inset-bottom),0.9rem)]" aria-label="Navigasi utama">
-        <div x-ref="dock" class="hs-dock relative pointer-events-auto flex items-center gap-0.5 p-1">
+    <nav class="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-2 pb-[max(env(safe-area-inset-bottom),0.75rem)]" aria-label="Navigasi utama">
+        <div x-ref="dock" class="hs-dock relative pointer-events-auto flex max-w-full items-center gap-0.5 p-1">
             <div
                 aria-hidden="true"
-                class="pointer-events-none absolute bottom-1 top-1 left-0 rounded-xl border border-white/30 bg-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.4)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                class="pointer-events-none absolute bottom-1 top-1 left-0 rounded-xl border border-white/30 bg-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.4)] transition-[transform,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
                 :style="dockPillStyle"
             ></div>
 
@@ -838,20 +838,20 @@
                 type="button"
                 data-tab="studio"
                 @click="switchTab('studio')"
-                class="relative z-10 flex min-h-[44px] min-w-[3.7rem] flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-semibold transition-colors duration-200"
+                class="relative z-10 flex min-h-[44px] w-[3.55rem] shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[11px] font-semibold transition-colors duration-200 sm:w-[4.15rem]"
                 :class="activeTab === 'studio' ? 'text-white' : 'text-[var(--color-muted)] hover:text-white'"
             >
                 <span class="wave wave-mini flex h-[14px] items-end" aria-hidden="true">
                     <i style="height:10px"></i><i style="height:5px"></i><i style="height:12px"></i><i style="height:6px"></i><i style="height:9px"></i>
                 </span>
-                <span x-text="t('nav_studio')">Bikin</span>
+                <span class="truncate" x-text="t('nav_studio')">Bikin</span>
             </button>
 
             <button
                 type="button"
                 data-tab="gallery"
                 @click="switchTab('gallery')"
-                class="relative z-10 flex min-h-[44px] min-w-[3.7rem] flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-semibold transition-colors duration-200"
+                class="relative z-10 flex min-h-[44px] w-[3.55rem] shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[11px] font-semibold transition-colors duration-200 sm:w-[4.15rem]"
                 :class="activeTab === 'gallery' ? 'text-white' : 'text-[var(--color-muted)] hover:text-white'"
             >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -859,34 +859,34 @@
                     <circle cx="9" cy="9" r="2"></circle>
                     <path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"></path>
                 </svg>
-                <span x-text="t('nav_gallery')">Galeri</span>
+                <span class="truncate" x-text="t('nav_gallery')">Galeri</span>
             </button>
 
             <button
                 type="button"
                 data-tab="account"
                 @click="switchTab('account')"
-                class="relative z-10 flex min-h-[44px] min-w-[3.7rem] flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-semibold transition-colors duration-200"
+                class="relative z-10 flex min-h-[44px] w-[3.55rem] shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[11px] font-semibold transition-colors duration-200 sm:w-[4.15rem]"
                 :class="activeTab === 'account' ? 'text-white' : 'text-[var(--color-muted)] hover:text-white'"
             >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <circle cx="12" cy="8" r="4"></circle>
                     <path d="M20 21a8 8 0 1 0-16 0"></path>
                 </svg>
-                <span x-text="token ? t('nav_account') : t('nav_login')"></span>
+                <span class="truncate" x-text="token ? t('nav_account') : t('nav_login')"></span>
             </button>
 
             <button
                 type="button"
                 data-tab="donate"
                 @click="switchTab('donate')"
-                class="relative z-10 flex min-h-[44px] min-w-[3.7rem] flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-semibold transition-colors duration-200"
+                class="relative z-10 flex min-h-[44px] w-[3.55rem] shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[11px] font-semibold transition-colors duration-200 sm:w-[4.15rem]"
                 :class="activeTab === 'donate' ? 'text-white' : 'text-[var(--color-muted)] hover:text-white'"
             >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
                 </svg>
-                <span x-text="t('nav_donate')">Donasi</span>
+                <span class="truncate" x-text="t('nav_donate')">Donasi</span>
             </button>
 
             <button
@@ -895,7 +895,7 @@
                 type="button"
                 data-tab="admin"
                 @click="switchTab('admin')"
-                class="relative z-10 flex min-h-[44px] min-w-[3.7rem] flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-semibold transition-colors duration-200"
+                class="relative z-10 flex min-h-[44px] w-[3.55rem] shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[11px] font-semibold transition-colors duration-200 sm:w-[4.15rem]"
                 :class="activeTab === 'admin' ? 'text-white' : 'text-[var(--color-muted)] hover:text-white'"
             >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -903,13 +903,13 @@
                     <path d="M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"></path>
                     <path d="M12 2v2m0 16v2m8-10h2M2 12h2"></path>
                 </svg>
-                <span x-text="t('nav_admin')">Admin</span>
+                <span class="truncate" x-text="t('nav_admin')">Admin</span>
             </button>
 
             <button
                 type="button"
                 @click="toggleTheme()"
-                class="flex min-h-[44px] min-w-[4rem] flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-semibold text-[var(--color-muted)] transition hover:text-[var(--color-ink)]"
+                class="relative z-10 flex min-h-[44px] w-[3.55rem] shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[11px] font-semibold text-[var(--color-muted)] transition hover:text-white sm:w-[4.15rem]"
                 :aria-label="theme === 'dark' ? 'Aktifkan tema terang' : 'Aktifkan tema gelap'"
             >
                 <svg x-show="theme === 'light'" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
