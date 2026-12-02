@@ -33,11 +33,13 @@ Seluruh 6 syarat wajib praktikum terpenuhi:
 
 | Method | Endpoint | Middleware / Ability | Deskripsi |
 | --- | --- | --- | --- |
-| `POST` | `/api/register` | Publik | Mendaftarkan pengguna baru |
+| `POST` | `/api/register` | Publik | Mendaftarkan pengguna baru (klasik) |
+| `POST` | `/api/register/otp` | Publik | Mendaftarkan pengguna dengan Email + OTP 6 digit + Password |
 | `POST` | `/api/login` | Publik | Login dan menerbitkan Bearer token sesuai `mode` |
 | `POST` | `/api/auth/firebase` | Publik | Verifikasi Firebase ID Token (Google, Email/Password, Phone SMS OTP) -> Sanctum Bearer Token |
 | `POST` | `/api/auth/otp/request` | Publik | Mengirim kode OTP 6 digit ke email (berlaku 5 menit) |
 | `POST` | `/api/auth/otp/verify` | Publik | Memverifikasi kode OTP 6 digit dan menerbitkan Sanctum Bearer Token |
+| `POST` | `/api/studio/guest` | Publik | Konversi stiker WebP/Audio mode tamu tanpa login (tidak disimpan ke DB) |
 | `GET` | `/api/profile` | `auth:sanctum` | Mengambil data profil user dan daftar ability aktif |
 | `POST` | `/api/logout` | `auth:sanctum` | Mencabut token aktif dari database |
 | `GET` | `/api/stickers` | `auth:sanctum`, `abilities:stickers:read` | Daftar stiker (`?mine=1`, `?type=`, `?q=`) |
@@ -128,10 +130,10 @@ Menguji logika murni tanpa ketergantungan HTTP atau database:
 php artisan test --compact
 ```
 
-- **Total test:** 77 test
-- **Lulus:** 77 passed (0 failed)
-- **Total assertions:** 261 assertions
-- **Durasi:** ~2.37 detik
+- **Total test:** 79 test
+- **Lulus:** 79 passed (0 failed)
+- **Total assertions:** 284 assertions
+- **Durasi:** ~3.73 detik
 
 ### 4.2 Hasil Pengujian Antarmuka & Responsif (YUME STICKER)
 
@@ -171,4 +173,4 @@ Opsional: atur `WHATSAPP_WORKER_URL` pada `.env` jika ingin menyambungkan endpoi
 
 ## 6. Kesimpulan
 
-Seluruh 6 pilar praktikum API (Authentikasi Sanctum, Otorisasi berlapis, CRUD + pemrosesan media stiker WebP/Audio, Validation Form Request, Integration Testing, dan Unit Testing) telah terimplementasi pada **YUME STICKER** dan terverifikasi oleh 77 automated test Pest serta pengujian antarmuka responsif lintas perangkat.
+Seluruh 6 pilar praktikum API (Authentikasi Sanctum, Otorisasi berlapis, CRUD + pemrosesan media stiker WebP/Audio, Validation Form Request, Integration Testing, dan Unit Testing) telah terimplementasi pada **YUME STICKER** dan terverifikasi oleh 79 automated test Pest serta pengujian antarmuka responsif lintas perangkat (termasuk deployment live di `https://sticker.yume.tech`).
