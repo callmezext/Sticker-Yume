@@ -26,6 +26,7 @@ const I18N = {
         nav_gallery: 'Galeri',
         nav_account: 'Akun',
         nav_login: 'Masuk',
+        nav_donate: 'Donasi',
         nav_admin: 'Admin',
         studio_title: 'Buat stiker WhatsApp',
         studio_sub: 'Ubah gambar, GIF, atau video pendek 5 detik menjadi stiker 512x512 WebP atau stiker bersuara.',
@@ -46,6 +47,7 @@ const I18N = {
         nav_gallery: 'Gallery',
         nav_account: 'Account',
         nav_login: 'Sign in',
+        nav_donate: 'Donate',
         nav_admin: 'Admin',
         studio_title: 'Create WhatsApp sticker',
         studio_sub: 'Convert images, GIFs, or 5-second clips into 512x512 WebP or sound stickers.',
@@ -68,6 +70,7 @@ function yumeSticker() {
         theme: 'light',
         lang: 'id',
         activeTab: 'studio',
+        slideDir: 'next',
         authTab: 'login',
         showLoginOtp: false,
         otpChannel: 'email',
@@ -225,7 +228,7 @@ function yumeSticker() {
                 this.abilities = [];
             }
 
-            const validTabs = ['studio', 'gallery', 'account', 'admin'];
+            const validTabs = ['studio', 'gallery', 'account', 'donate', 'admin'];
             const hashTab = window.location.hash.replace('#', '');
             const savedTab = localStorage.getItem(STORAGE_KEYS.activeTab);
             const initialTab = validTabs.includes(hashTab)
@@ -253,6 +256,17 @@ function yumeSticker() {
 
         isAdmin() {
             return this.user?.role === 'admin';
+        },
+
+        switchTab(nextTab) {
+            const order = ['studio', 'gallery', 'account', 'donate', 'admin'];
+            const fromIdx = order.indexOf(this.activeTab);
+            const toIdx = order.indexOf(nextTab);
+            this.slideDir = toIdx >= fromIdx ? 'next' : 'prev';
+            this.activeTab = nextTab;
+            if (nextTab === 'admin') {
+                this.fetchAdminBot();
+            }
         },
 
         applyTheme() {

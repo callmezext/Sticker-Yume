@@ -59,7 +59,12 @@
     <main id="main" class="mx-auto w-full max-w-lg px-4 pb-28 pt-10">
 
         <!-- VIEW 1: BIKIN STIKER -->
-        <section x-show="activeTab === 'studio'">
+        <section
+            x-show="activeTab === 'studio'"
+            x-transition:enter="transition ease-out duration-300"
+            :x-transition:enter-start="slideDir === 'next' ? 'opacity-0 translate-x-6' : 'opacity-0 -translate-x-6'"
+            x-transition:enter-end="opacity-100 translate-x-0"
+        >
             <div class="mt-1">
                 <div class="flex items-center justify-between gap-3">
                     <div class="wave" aria-hidden="true">
@@ -320,7 +325,14 @@
         </section>
 
         <!-- VIEW 2: GALERI -->
-        <section x-show="activeTab === 'gallery'" x-cloak class="space-y-5">
+        <section
+            x-show="activeTab === 'gallery'"
+            x-cloak
+            x-transition:enter="transition ease-out duration-300"
+            :x-transition:enter-start="slideDir === 'next' ? 'opacity-0 translate-x-6' : 'opacity-0 -translate-x-6'"
+            x-transition:enter-end="opacity-100 translate-x-0"
+            class="space-y-5"
+        >
             <div>
                 <h1 class="yg-display text-[min(1.75rem,7.2vw)] font-semibold leading-snug tracking-tight" x-text="t('gallery_title')">Galeri stiker</h1>
                 <p class="mt-1.5 text-sm text-[var(--color-muted)]" x-text="t('gallery_sub')">Putar audio, unduh .webp, ubah metadata, atau kirim ke WhatsApp.</p>
@@ -436,7 +448,14 @@
         </section>
 
         <!-- VIEW 3: AKUN (Simplified Auth + User Dashboard) -->
-        <section x-show="activeTab === 'account'" x-cloak class="space-y-5">
+        <section
+            x-show="activeTab === 'account'"
+            x-cloak
+            x-transition:enter="transition ease-out duration-300"
+            :x-transition:enter-start="slideDir === 'next' ? 'opacity-0 translate-x-6' : 'opacity-0 -translate-x-6'"
+            x-transition:enter-end="opacity-100 translate-x-0"
+            class="space-y-5"
+        >
             <div>
                 <h1 class="yg-display text-[min(1.75rem,7.2vw)] font-semibold leading-snug tracking-tight" x-text="token ? t('account_title') : t('account_login_title')"></h1>
                 <p class="mt-1.5 text-sm text-[var(--color-muted)]" x-text="token ? t('account_sub') : t('account_login_sub')"></p>
@@ -668,8 +687,56 @@
             </div>
         </section>
 
-        <!-- VIEW 4: ADMIN BOT DASHBOARD (role === 'admin', gunturafandy5@gmail.com) -->
-        <section x-show="activeTab === 'admin' && isAdmin()" x-cloak class="space-y-5">
+        <!-- VIEW 4: DONASI -->
+        <section
+            x-show="activeTab === 'donate'"
+            x-cloak
+            x-transition:enter="transition ease-out duration-300"
+            :x-transition:enter-start="slideDir === 'next' ? 'opacity-0 translate-x-6' : 'opacity-0 -translate-x-6'"
+            x-transition:enter-end="opacity-100 translate-x-0"
+            class="space-y-5"
+        >
+            <div>
+                <h1 class="yg-display text-[min(1.75rem,7.2vw)] font-semibold leading-snug tracking-tight" x-text="t('donate_title')">Dukung Developer (Saweria)</h1>
+                <p class="mt-1.5 text-sm text-[var(--color-muted)]" x-text="t('donate_sub')">Suka dengan YUME STICKER? Dukung biaya server &amp; pengembangan bot lewat Saweria.</p>
+            </div>
+
+            <div class="hs-card p-5 space-y-4">
+                <div class="flex items-center gap-3">
+                    <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/30 bg-white/15 text-white">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+                        </svg>
+                    </div>
+                    <div class="min-w-0">
+                        <p class="text-sm font-semibold">Saweria - Guntur Afandy</p>
+                        <p class="yg-mono truncate text-xs text-[var(--color-muted)]">{{ config('services.saweria.url') }}</p>
+                    </div>
+                </div>
+                <p class="text-xs leading-relaxed text-[var(--color-muted)]">
+                    Dukungan Anda membantu menjaga server studio WebP/Audio dan bot WhatsApp tetap aktif 24 jam tanpa iklan.
+                </p>
+                <a
+                    href="{{ config('services.saweria.url') }}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="hs-btn hs-btn-primary w-full text-xs"
+                    x-text="t('donate_btn')"
+                >
+                    Donasi via Saweria
+                </a>
+            </div>
+        </section>
+
+        <!-- VIEW 5: ADMIN BOT DASHBOARD (role === 'admin', gunturafandy5@gmail.com) -->
+        <section
+            x-show="activeTab === 'admin' && isAdmin()"
+            x-cloak
+            x-transition:enter="transition ease-out duration-300"
+            :x-transition:enter-start="slideDir === 'next' ? 'opacity-0 translate-x-6' : 'opacity-0 -translate-x-6'"
+            x-transition:enter-end="opacity-100 translate-x-0"
+            class="space-y-5"
+        >
             <div>
                 <h1 class="yg-display text-[min(1.75rem,7.2vw)] font-semibold leading-snug tracking-tight">Dashboard Admin Bot</h1>
                 <p class="mt-1.5 text-sm text-[var(--color-muted)]">Nyalakan/matikan bot WhatsApp (<span class="yg-mono">ourin-baileys</span>), atur worker URL, dan kelola batas studio.</p>
@@ -778,8 +845,8 @@
         <div class="hs-dock pointer-events-auto flex items-center gap-0.5 p-1">
             <button
                 type="button"
-                @click="activeTab = 'studio'"
-                class="flex min-h-[44px] min-w-[4.2rem] flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-semibold transition"
+                @click="switchTab('studio')"
+                class="flex min-h-[44px] min-w-[3.7rem] flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-semibold transition"
                 :class="activeTab === 'studio' ? 'bg-white/20 text-white' : 'text-[var(--color-muted)] hover:text-white'"
             >
                 <span class="wave wave-mini flex h-[14px] items-end" aria-hidden="true">
@@ -790,8 +857,8 @@
 
             <button
                 type="button"
-                @click="activeTab = 'gallery'"
-                class="flex min-h-[44px] min-w-[4.2rem] flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-semibold transition"
+                @click="switchTab('gallery')"
+                class="flex min-h-[44px] min-w-[3.7rem] flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-semibold transition"
                 :class="activeTab === 'gallery' ? 'bg-white/20 text-white' : 'text-[var(--color-muted)] hover:text-white'"
             >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -804,8 +871,8 @@
 
             <button
                 type="button"
-                @click="activeTab = 'account'"
-                class="flex min-h-[44px] min-w-[4.2rem] flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-semibold transition"
+                @click="switchTab('account')"
+                class="flex min-h-[44px] min-w-[3.7rem] flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-semibold transition"
                 :class="activeTab === 'account' ? 'bg-white/20 text-white' : 'text-[var(--color-muted)] hover:text-white'"
             >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -816,11 +883,23 @@
             </button>
 
             <button
+                type="button"
+                @click="switchTab('donate')"
+                class="flex min-h-[44px] min-w-[3.7rem] flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-semibold transition"
+                :class="activeTab === 'donate' ? 'bg-white/20 text-white' : 'text-[var(--color-muted)] hover:text-white'"
+            >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+                </svg>
+                <span x-text="t('nav_donate')">Donasi</span>
+            </button>
+
+            <button
                 x-show="isAdmin()"
                 x-cloak
                 type="button"
-                @click="activeTab = 'admin'; fetchAdminBot();"
-                class="flex min-h-[44px] min-w-[4.2rem] flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-semibold transition"
+                @click="switchTab('admin')"
+                class="flex min-h-[44px] min-w-[3.7rem] flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-semibold transition"
                 :class="activeTab === 'admin' ? 'bg-white/20 text-white' : 'text-[var(--color-muted)] hover:text-white'"
             >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
