@@ -112,10 +112,25 @@
                                 type="file"
                                 accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime"
                                 @change="onMediaPicked($event)"
-                                class="hs-input w-full min-h-[44px] px-3 py-2 text-xs"
+                                class="sr-only"
                                 required
                             >
-                            <p class="mt-1 text-[11px] text-[var(--color-muted)]">Mendukung PNG, JPG, WebP, GIF, MP4, WebM, MOV.</p>
+                            <label for="st-image" class="yg-choose group">
+                                <div class="flex min-w-0 items-center gap-3">
+                                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white transition-transform duration-200 group-hover:-translate-y-0.5">
+                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                            <polyline points="17 8 12 3 7 8"/>
+                                            <line x1="12" y1="3" x2="12" y2="15"/>
+                                        </svg>
+                                    </span>
+                                    <div class="min-w-0">
+                                        <p class="truncate text-xs font-semibold text-white" x-text="mediaFile ? mediaFile.name : 'Pilih gambar, GIF, atau video'"></p>
+                                        <p class="truncate text-[11px] text-[var(--color-muted)]" x-text="mediaFile ? formatBytes(mediaFile.size) : 'PNG, JPG, WebP, GIF, MP4, WebM, MOV'"></p>
+                                    </div>
+                                </div>
+                                <span class="yg-choose-pill" x-text="mediaFile ? 'Ganti' : 'Choose File'"></span>
+                            </label>
                             <p x-show="createErrors.image" x-cloak class="mt-1 text-xs font-medium text-[var(--color-danger)]" x-text="createErrors.image?.[0]"></p>
                         </div>
 
@@ -146,14 +161,29 @@
                             </div>
 
                             <div x-show="audioMode === 'file'">
-                                <label for="st-audio" class="sr-only">Pilih file audio</label>
                                 <input
                                     id="st-audio"
                                     type="file"
                                     accept="audio/mpeg,audio/ogg,audio/wav,audio/mp4,audio/webm"
                                     @change="onAudioPicked($event)"
-                                    class="hs-input w-full min-h-[44px] px-3 py-2 text-xs"
+                                    class="sr-only"
                                 >
+                                <label for="st-audio" class="yg-choose group">
+                                    <div class="flex min-w-0 items-center gap-3">
+                                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white transition-transform duration-200 group-hover:scale-105">
+                                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <path d="M9 18V5l12-2v13"/>
+                                                <circle cx="6" cy="18" r="3"/>
+                                                <circle cx="18" cy="16" r="3"/>
+                                            </svg>
+                                        </span>
+                                        <div class="min-w-0">
+                                            <p class="truncate text-xs font-semibold text-white" x-text="audioFile ? audioFile.name : 'Pilih file suara / audio'"></p>
+                                            <p class="truncate text-[11px] text-[var(--color-muted)]" x-text="audioFile ? formatBytes(audioFile.size) : 'MP3, OGG, WAV, M4A, WebM (maks 5 dtk)'"></p>
+                                        </div>
+                                    </div>
+                                    <span class="yg-choose-pill" x-text="audioFile ? 'Ganti' : 'Choose Audio'"></span>
+                                </label>
                             </div>
 
                             <div x-show="audioMode === 'vn'" x-cloak class="flex items-center gap-2">
