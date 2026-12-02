@@ -56,7 +56,7 @@
     </div>
 
     <!-- Centered Single-Column Container (max-w-lg = 512px) -->
-    <main id="main" class="mx-auto w-full max-w-lg px-4 pb-32 pt-5 sm:pt-10">
+    <main id="main" class="mx-auto w-full max-w-lg px-4 pb-36 pt-5 sm:pt-10">
 
         <!-- VIEW 1: BIKIN STIKER -->
         <section
@@ -632,47 +632,27 @@
                 </template>
             </div>
 
-            <!-- Language Setting -->
-            <div class="hs-card p-5 space-y-3">
-                <div>
-                    <h2 class="text-sm font-semibold" x-text="t('lang_title')">Pengaturan Bahasa</h2>
-                    <p class="mt-0.5 text-xs text-[var(--color-muted)]" x-text="t('lang_sub')">Pilih bahasa tampilan aplikasi.</p>
-                </div>
-                <div class="grid grid-cols-2 gap-2">
+            <!-- Compact Language Setting -->
+            <div class="hs-card flex items-center justify-between gap-3 px-4 py-3">
+                <span class="text-xs font-semibold" x-text="t('lang_title')">Pengaturan Bahasa</span>
+                <div class="flex gap-1.5">
                     <button
                         type="button"
                         @click="setLang('id')"
-                        class="min-h-[42px] rounded-lg border text-xs font-semibold transition"
-                        :class="lang === 'id' ? 'border-[var(--color-accent)] bg-[var(--color-accent)] text-[var(--color-on-accent)]' : 'border-[var(--color-line)] bg-[var(--color-bg)] text-[var(--color-muted)]'"
+                        class="min-h-[34px] rounded-lg border px-3 text-xs font-semibold transition"
+                        :class="lang === 'id' ? 'border-white/90 bg-white/90 text-[#111114]' : 'border-white/25 bg-white/10 text-[var(--color-muted)]'"
                     >
-                        Indonesia (ID)
+                        ID
                     </button>
                     <button
                         type="button"
                         @click="setLang('en')"
-                        class="min-h-[42px] rounded-lg border text-xs font-semibold transition"
-                        :class="lang === 'en' ? 'border-[var(--color-accent)] bg-[var(--color-accent)] text-[var(--color-on-accent)]' : 'border-[var(--color-line)] bg-[var(--color-bg)] text-[var(--color-muted)]'"
+                        class="min-h-[34px] rounded-lg border px-3 text-xs font-semibold transition"
+                        :class="lang === 'en' ? 'border-white/90 bg-white/90 text-[#111114]' : 'border-white/25 bg-white/10 text-[var(--color-muted)]'"
                     >
-                        English (EN)
+                        EN
                     </button>
                 </div>
-            </div>
-
-            <!-- Saweria Donation Menu -->
-            <div class="hs-card p-5 space-y-3">
-                <div>
-                    <h2 class="text-sm font-semibold" x-text="t('donate_title')">Dukung Developer (Saweria)</h2>
-                    <p class="mt-1 text-xs text-[var(--color-muted)]" x-text="t('donate_sub')">Suka dengan YUME STICKER? Dukung biaya server &amp; pengembangan bot lewat Saweria.</p>
-                </div>
-                <a
-                    href="{{ config('services.saweria.url') }}"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="hs-btn hs-btn-primary w-full text-xs"
-                    x-text="t('donate_btn')"
-                >
-                    Donasi via Saweria
-                </a>
             </div>
         </section>
 
@@ -824,6 +804,9 @@
             <pre x-show="lastApi && showRawPayload" x-cloak class="yg-mono mt-3 max-h-56 overflow-auto rounded-lg border border-[var(--color-line)] bg-[var(--color-bg)] p-3 text-xs" x-text="JSON.stringify(lastApi?.payload, null, 2)"></pre>
         </div>
     </main>
+
+    <!-- Bottom Gradient Scrim to Prevent Content Clash Behind Dock -->
+    <div class="pointer-events-none fixed inset-x-0 bottom-0 z-30 h-28 bg-gradient-to-t from-black/80 via-black/45 to-transparent" aria-hidden="true"></div>
 
     <!-- Floating Centered Bottom Pill Dock -->
     <nav class="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-2 pb-[max(env(safe-area-inset-bottom),0.75rem)]" aria-label="Navigasi utama">
