@@ -18,33 +18,6 @@ const STORAGE_KEYS = {
     abilities: 'yume_sticker_abilities',
 };
 
-const MODE_OPTIONS = [
-    {
-        value: 'read',
-        label: 'Read',
-        summary: 'Hanya melihat daftar dan detail stiker.',
-        abilities: ['stickers:read'],
-    },
-    {
-        value: 'edit',
-        label: 'Edit',
-        summary: 'Melihat dan mengubah metadata stiker milik sendiri.',
-        abilities: ['stickers:read', 'stickers:update'],
-    },
-    {
-        value: 'delete',
-        label: 'Delete',
-        summary: 'Melihat dan menghapus stiker milik sendiri.',
-        abilities: ['stickers:read', 'stickers:delete'],
-    },
-    {
-        value: 'manage',
-        label: 'Manage',
-        summary: 'Akses penuh CRUD stiker, audio, dan kirim WhatsApp.',
-        abilities: ['stickers:read', 'stickers:create', 'stickers:update', 'stickers:delete', 'stickers:send'],
-    },
-];
-
 function yumeSticker() {
     return {
         theme: 'light',
@@ -52,7 +25,6 @@ function yumeSticker() {
         authTab: 'login',
         otpChannel: 'email',
         firebaseReady: isFirebaseConfigured(),
-        modeOptions: MODE_OPTIONS,
 
         token: '',
         mode: 'manage',
@@ -97,7 +69,6 @@ function yumeSticker() {
         filterType: '',
         searchQuery: '',
 
-        createOpen: false,
         createForm: {
             title: '',
             pack_name: 'Yume Pack',
@@ -106,13 +77,35 @@ function yumeSticker() {
             is_public: true,
             audio_duration_ms: null,
         },
-        imageFile: null,
-        imagePreviewUrl: '',
+        mediaFile: null,
+        mediaPreviewUrl: '',
+        mediaIsVideo: false,
+        audioMode: 'file',
         audioFile: null,
         audioPreviewUrl: '',
+        vnRecording: false,
+        vnElapsedMs: 0,
+        vnRecorder: null,
+        vnTimer: null,
+        vnChunks: [],
         createLoading: false,
         createError: '',
         createErrors: {},
+
+        adminLoading: false,
+        adminSaving: false,
+        adminError: '',
+        adminSuccess: '',
+        adminStats: { total_users: 0, total_stickers: 0 },
+        botForm: {
+            bot_name: 'YUME WA Bot',
+            bot_enabled: false,
+            worker_url: '',
+            max_duration_seconds: 5,
+            allow_public_gallery: true,
+            connection_status: 'disconnected',
+            last_connected_at: null,
+        },
 
         editOpen: false,
         editingId: null,
@@ -171,6 +164,10 @@ function yumeSticker() {
             if (this.token) {
                 this.refreshProfileAndStickers();
             }
+        },
+
+        isAdmin() {
+            return this.user?.role === 'admin';
         },
 
         applyTheme() {
@@ -237,7 +234,6 @@ function yumeSticker() {
         },
 
         closeAllModals() {
-            this.createOpen = false;
             this.editOpen = false;
             this.detailOpen = false;
             this.sendOpen = false;
@@ -271,21 +267,25 @@ function yumeSticker() {
 
         async activateSessionFromResponse(data) {
             this.token = data.token;
-            this.mode = data.mode || this.loginForm.mode;
+            this.mode = data.mode || 'manage';
             this.abilities = data.abilities || [];
             this.user = data.user || null;
+            this.createForm.author_name = this.user?.name || '';
             this.persistSession();
 
             this.loginForm.password = '';
             this.activeTab = 'studio';
-            this.notify(`Masuk berhasil (${this.user?.auth_provider || 'local'}, mode ${this.mode}).`, 'ok');
+            this.notify(`Selamat datang, ${this.user?.name || 'Pengguna'}.`, 'ok');
             await this.fetchStickers();
+            if (this.isAdmin()) {
+                await this.fetchAdminBot();
+            }
         },
 
         async exchangeFirebaseIdToken(idToken) {
             const res = await this.apiRequest('POST', '/api/auth/firebase', {
                 id_token: idToken,
-                mode: this.loginForm.mode,
+                mode: 'manage',
             });
 
             if (!res.ok) {
@@ -403,12 +403,16 @@ function yumeSticker() {
                 return;
             }
 
-            this.loginForm.email = this.registerForm.email;
-            this.loginForm.password = this.registerForm.password;
+            const email = this.registerForm.email;
+            const password = this.registerForm.password;
             this.registerForm = { name: '', email: '', password: '', password_confirmation: '' };
+            const loginRes = await this.apiRequest('POST', '/api/login', { email, password, mode: 'manage' });
+            if (loginRes.ok) {
+                await this.activateSessionFromResponse(loginRes.data);
+                return;
+            }
             this.authTab = 'login';
-            this.authSuccess = 'Akun berhasil dibuat. Pilih mode token lalu masuk.';
-            this.notify('Akun terdaftar. Silakan masuk dengan mode token pilihan Anda.', 'ok');
+            this.authSuccess = 'Akun berhasil dibuat. Silakan masuk.';
         },
 
         async submitLogin() {
@@ -433,7 +437,11 @@ function yumeSticker() {
                 }
             }
 
-            const res = await this.apiRequest('POST', '/api/login', this.loginForm);
+            const res = await this.apiRequest('POST', '/api/login', {
+                email: this.loginForm.email,
+                password: this.loginForm.password,
+                mode: 'manage',
+            });
             this.authLoading = false;
 
             if (!res.ok) {
@@ -479,7 +487,7 @@ function yumeSticker() {
                 email: this.emailOtpForm.email,
                 name: this.emailOtpForm.name || undefined,
                 code: this.emailOtpForm.code,
-                mode: this.loginForm.mode,
+                mode: 'manage',
             });
             this.authLoading = false;
 
@@ -502,7 +510,7 @@ function yumeSticker() {
             try {
                 await firebaseSendPhoneOtp(this.phoneOtpForm.phone.trim(), 'firebase-recaptcha-container');
                 this.phoneOtpForm.sent = true;
-                this.authSuccess = 'Kode OTP SMS dikirim melalui Firebase Auth. Masukkan 6 digit kodenya.';
+                this.authSuccess = 'Kode OTP SMS dikirim melalui Firebase Auth.';
             } catch (error) {
                 this.authError = formatFirebaseError(error);
             } finally {
@@ -541,7 +549,7 @@ function yumeSticker() {
             this.user = res.data.user || this.user;
             this.abilities = res.data.abilities || this.abilities;
             this.persistSession();
-            this.notify(`Profil aktif: ${this.user?.name || 'User'}`, 'ok');
+            this.notify(`Profil aktif: ${this.user?.name || 'User'} (${this.user?.role || 'user'})`, 'ok');
         },
 
         async logout() {
@@ -550,7 +558,8 @@ function yumeSticker() {
             }
             await firebaseSignOutSafe();
             this.clearSession();
-            this.notify('Token dicabut dan sesi Firebase diakhiri.', 'ok');
+            this.activeTab = 'studio';
+            this.notify('Anda telah keluar.', 'ok');
         },
 
         async refreshProfileAndStickers() {
@@ -563,8 +572,14 @@ function yumeSticker() {
             }
             this.user = profileRes.data.user || this.user;
             this.abilities = profileRes.data.abilities || this.abilities;
+            if (!this.createForm.author_name) {
+                this.createForm.author_name = this.user?.name || '';
+            }
             this.persistSession();
             await this.fetchStickers();
+            if (this.isAdmin()) {
+                await this.fetchAdminBot();
+            }
         },
 
         async fetchStickers() {
@@ -593,42 +608,32 @@ function yumeSticker() {
 
             if (!res.ok) {
                 this.stickersErrorStatus = res.status;
-                if (res.status === 401) {
-                    this.stickersError = 'Token tidak valid atau sudah dicabut. Masuk ulang untuk memuat studio.';
-                } else if (res.status === 403) {
-                    this.stickersError = 'Token aktif tidak memiliki ability stickers:read.';
-                } else {
-                    this.stickersError = res.data?.message || 'Gagal memuat daftar stiker dari server.';
-                }
+                this.stickersError = res.data?.message || 'Gagal memuat daftar stiker dari server.';
                 return;
             }
 
             this.stickers = Array.isArray(res.data?.data) ? res.data.data : [];
         },
 
-        openCreateModal() {
-            if (!this.token) {
-                this.activeTab = 'account';
-                this.notify('Masuk terlebih dahulu untuk membuat stiker.', 'warn');
-                return;
-            }
-            this.activeTab = 'studio';
-        },
-
-        onImagePicked(event) {
+        onMediaPicked(event) {
             const file = event.target.files?.[0] || null;
-            this.imageFile = file;
-            if (this.imagePreviewUrl) {
-                URL.revokeObjectURL(this.imagePreviewUrl);
-                this.imagePreviewUrl = '';
+            this.mediaFile = file;
+            this.mediaIsVideo = Boolean(file && file.type.startsWith('video/'));
+            if (this.mediaPreviewUrl) {
+                URL.revokeObjectURL(this.mediaPreviewUrl);
+                this.mediaPreviewUrl = '';
             }
             if (file) {
-                this.imagePreviewUrl = URL.createObjectURL(file);
+                this.mediaPreviewUrl = URL.createObjectURL(file);
             }
         },
 
         onAudioPicked(event) {
             const file = event.target.files?.[0] || null;
+            this.setPickedAudio(file);
+        },
+
+        setPickedAudio(file) {
             this.audioFile = file;
             this.createForm.audio_duration_ms = null;
             if (this.audioPreviewUrl) {
@@ -647,6 +652,79 @@ function yumeSticker() {
             }
         },
 
+        clearAudio() {
+            this.setPickedAudio(null);
+            const input = document.getElementById('st-audio');
+            if (input) {
+                input.value = '';
+            }
+        },
+
+        async toggleVnRecording() {
+            if (this.vnRecording) {
+                this.stopVnRecording();
+                return;
+            }
+
+            if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+                this.createError = 'Browser tidak mendukung perekam mikrofon (MediaRecorder). Pilih file audio sebagai alternatif.';
+                return;
+            }
+
+            this.createError = '';
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                this.vnChunks = [];
+                this.vnElapsedMs = 0;
+                const recorder = new MediaRecorder(stream);
+                this.vnRecorder = recorder;
+
+                recorder.ondataavailable = (e) => {
+                    if (e.data && e.data.size > 0) {
+                        this.vnChunks.push(e.data);
+                    }
+                };
+
+                recorder.onstop = () => {
+                    stream.getTracks().forEach((t) => t.stop());
+                    const mimeType = recorder.mimeType || 'audio/webm';
+                    const ext = mimeType.includes('ogg') ? 'ogg' : 'webm';
+                    const blob = new Blob(this.vnChunks, { type: mimeType });
+                    const vnFile = new File([blob], `voice-note-${Date.now()}.${ext}`, { type: mimeType });
+                    this.setPickedAudio(vnFile);
+                    this.createForm.audio_duration_ms = Math.max(500, Math.min(this.vnElapsedMs || 1000, 5000));
+                    this.vnRecording = false;
+                    if (this.vnTimer) {
+                        clearInterval(this.vnTimer);
+                        this.vnTimer = null;
+                    }
+                };
+
+                recorder.start();
+                this.vnRecording = true;
+                const startedAt = Date.now();
+                this.vnTimer = setInterval(() => {
+                    this.vnElapsedMs = Date.now() - startedAt;
+                    if (this.vnElapsedMs >= 5000) {
+                        this.stopVnRecording();
+                    }
+                }, 100);
+            } catch {
+                this.createError = 'Izin mikrofon ditolak atau tidak tersedia.';
+                this.vnRecording = false;
+            }
+        },
+
+        stopVnRecording() {
+            if (this.vnRecorder && this.vnRecorder.state !== 'inactive') {
+                this.vnRecorder.stop();
+            }
+            if (this.vnTimer) {
+                clearInterval(this.vnTimer);
+                this.vnTimer = null;
+            }
+        },
+
         async submitCreate() {
             this.createLoading = true;
             this.createError = '';
@@ -655,13 +733,13 @@ function yumeSticker() {
             const fd = new FormData();
             fd.append('title', this.createForm.title);
             fd.append('pack_name', this.createForm.pack_name);
-            fd.append('author_name', this.createForm.author_name);
+            fd.append('author_name', this.createForm.author_name || this.user?.name || 'Yume');
             if (this.createForm.emojis) {
                 fd.append('emojis', this.createForm.emojis);
             }
             fd.append('is_public', this.createForm.is_public ? '1' : '0');
-            if (this.imageFile) {
-                fd.append('image', this.imageFile);
+            if (this.mediaFile) {
+                fd.append('image', this.mediaFile);
             }
             if (this.audioFile) {
                 fd.append('audio', this.audioFile);
@@ -675,14 +753,10 @@ function yumeSticker() {
 
             if (!res.ok) {
                 this.createErrors = res.data?.errors || {};
-                this.createError =
-                    res.status === 403
-                        ? res.data?.message || 'Aksi ditolak (403). Token membutuhkan ability stickers:create.'
-                        : res.data?.message || 'Gagal membuat stiker. Periksa kembali isian dan file.';
+                this.createError = res.data?.message || 'Gagal membuat stiker. Periksa kembali isian dan file.';
                 return;
             }
 
-            this.createOpen = false;
             this.createForm = {
                 title: '',
                 pack_name: 'Yume Pack',
@@ -691,13 +765,94 @@ function yumeSticker() {
                 is_public: true,
                 audio_duration_ms: null,
             };
-            this.imageFile = null;
-            this.imagePreviewUrl = '';
-            this.audioFile = null;
-            this.audioPreviewUrl = '';
+            this.mediaFile = null;
+            this.mediaPreviewUrl = '';
+            this.mediaIsVideo = false;
+            this.clearAudio();
+            const mediaInput = document.getElementById('st-image');
+            if (mediaInput) {
+                mediaInput.value = '';
+            }
             this.notify('Stiker berhasil dikonversi dan disimpan.', 'ok');
             this.activeTab = 'gallery';
             await this.fetchStickers();
+        },
+
+        async fetchAdminBot() {
+            if (!this.isAdmin()) {
+                return;
+            }
+            this.adminLoading = true;
+            this.adminError = '';
+            const res = await this.apiRequest('GET', '/api/admin/bot');
+            this.adminLoading = false;
+
+            if (!res.ok) {
+                this.adminError = res.data?.message || 'Gagal memuat pengaturan bot admin.';
+                return;
+            }
+            if (res.data?.data) {
+                this.botForm = { ...this.botForm, ...res.data.data };
+            }
+            if (res.data?.stats) {
+                this.adminStats = res.data.stats;
+            }
+        },
+
+        async toggleAdminBot() {
+            this.adminSaving = true;
+            this.adminError = '';
+            this.adminSuccess = '';
+            const res = await this.apiRequest('POST', '/api/admin/bot/toggle');
+            this.adminSaving = false;
+
+            if (!res.ok) {
+                this.adminError = res.data?.message || 'Gagal mengubah status bot.';
+                return;
+            }
+            this.botForm = { ...this.botForm, ...res.data.data };
+            this.adminSuccess = res.data?.message || 'Status bot diperbarui.';
+            this.notify(this.adminSuccess, 'ok');
+        },
+
+        async saveAdminBotSettings() {
+            this.adminSaving = true;
+            this.adminError = '';
+            this.adminSuccess = '';
+            const res = await this.apiRequest('PUT', '/api/admin/bot', {
+                bot_name: this.botForm.bot_name,
+                worker_url: this.botForm.worker_url || null,
+                max_duration_seconds: Number(this.botForm.max_duration_seconds),
+                allow_public_gallery: Boolean(this.botForm.allow_public_gallery),
+            });
+            this.adminSaving = false;
+
+            if (!res.ok) {
+                this.adminError = res.data?.message || 'Gagal menyimpan pengaturan bot.';
+                return;
+            }
+            this.botForm = { ...this.botForm, ...res.data.data };
+            this.adminSuccess = res.data?.message || 'Pengaturan disimpan.';
+            this.notify(this.adminSuccess, 'ok');
+        },
+
+        async connectAdminBot() {
+            this.adminSaving = true;
+            this.adminError = '';
+            this.adminSuccess = '';
+            const res = await this.apiRequest('POST', '/api/admin/bot/connect');
+            this.adminSaving = false;
+
+            if (!res.ok) {
+                if (res.data?.data) {
+                    this.botForm = { ...this.botForm, ...res.data.data };
+                }
+                this.adminError = res.data?.message || 'Gagal menghubungkan ke worker WhatsApp.';
+                return;
+            }
+            this.botForm = { ...this.botForm, ...res.data.data };
+            this.adminSuccess = res.data?.message || 'Terhubung ke worker WhatsApp.';
+            this.notify(this.adminSuccess, 'ok');
         },
 
         openEditModal(sticker) {
@@ -728,10 +883,7 @@ function yumeSticker() {
 
             if (!res.ok) {
                 this.editErrors = res.data?.errors || {};
-                this.editError =
-                    res.status === 403
-                        ? res.data?.message || 'Aksi ubah ditolak (403). Periksa ability stickers:update atau kepemilikan.'
-                        : res.data?.message || 'Gagal memperbarui metadata stiker.';
+                this.editError = res.data?.message || 'Gagal memperbarui metadata stiker.';
                 return;
             }
 
@@ -809,10 +961,7 @@ function yumeSticker() {
             this.deleteLoading = false;
 
             if (!res.ok) {
-                this.deleteError =
-                    res.status === 403
-                        ? res.data?.message || 'Aksi hapus ditolak (403). Periksa ability stickers:delete atau kepemilikan.'
-                        : res.data?.message || 'Gagal menghapus stiker.';
+                this.deleteError = res.data?.message || 'Gagal menghapus stiker.';
                 return;
             }
 

@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\BotSetting;
 use App\Models\Sticker;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
@@ -183,18 +184,24 @@ it('mengembalikan 404 ketika stiker tidak ditemukan', function (): void {
     $this->deleteJson('/api/stickers/999999')->assertNotFound();
 });
 
-it('meneruskan stiker ke worker whatsapp saat terkonfigurasi dan mengembalikan 503 bila belum aktif', function (): void {
+it('meneruskan stiker ke worker whatsapp saat bot aktif dan mengembalikan 503 bila mati atau belum terkonfigurasi', function (): void {
     $owner = User::factory()->create();
     $sticker = Sticker::factory()->for($owner)->withAudio()->create();
     Sanctum::actingAs($owner, ['stickers:send']);
 
-    config()->set('services.whatsapp_worker.url', '');
+    $setting = BotSetting::current();
+    $setting->update(['bot_enabled' => false, 'worker_url' => '']);
+
     $this->postJson("/api/stickers/{$sticker->id}/send-whatsapp", [
         'phone' => '081234567890',
     ])->assertStatus(503)
         ->assertJsonPath('target', '6281234567890');
 
-    config()->set('services.whatsapp_worker.url', 'http://192.168.1.105:4010');
+    $setting->update([
+        'bot_enabled' => true,
+        'worker_url' => 'http://192.168.1.105:4010',
+    ]);
+
     Http::fake([
         'http://192.168.1.105:4010/send-sticker' => Http::response(['ok' => true], 200),
     ]);
@@ -204,4 +211,20 @@ it('meneruskan stiker ke worker whatsapp saat terkonfigurasi dan mengembalikan 5
     ])->assertOk()
         ->assertJsonPath('target', '6281234567890')
         ->assertJsonPath('sticker_id', $sticker->id);
+});
+
+it('menerima unggahan video mp4 5 detik untuk dijadikan stiker animasi', function (): void {
+    Storage::fake('public');
+    $owner = User::factory()->create();
+    Sanctum::actingAs($owner, ['stickers:create']);
+
+    $response = $this->post('/api/stickers', [
+        'title' => 'Klip Lucu',
+        'pack_name' => 'Video Pack',
+        'author_name' => 'Yume',
+        'image' => UploadedFile::fake()->create('clip.mp4', 500, 'video/mp4'),
+    ], ['Accept' => 'application/json']);
+
+    $response->assertCreated()
+        ->assertJsonPath('data.sticker_type', 'animated');
 });

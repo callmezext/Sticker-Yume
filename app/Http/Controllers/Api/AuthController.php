@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\FirebaseIdTokenVerifier;
 use App\Support\OtpCodeGenerator;
 use App\Support\TokenAbilityResolver;
+use App\Support\UserRoleResolver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -29,6 +30,7 @@ class AuthController extends Controller
         $data = $request->validated();
         $data['password'] = Hash::make($data['password']);
         $data['auth_provider'] = 'local';
+        $data['role'] = UserRoleResolver::resolveForEmail($data['email']);
         $user = User::create($data);
 
         return response()->json([
@@ -38,6 +40,7 @@ class AuthController extends Controller
                 'name' => $user->name,
                 'email' => $user->email,
                 'auth_provider' => $user->auth_provider,
+                'role' => $user->role,
             ],
         ], 201);
     }
@@ -82,6 +85,7 @@ class AuthController extends Controller
                 'email' => $email,
                 'password' => Hash::make(Str::random(32)),
                 'auth_provider' => $claims['provider'],
+                'role' => UserRoleResolver::resolveForEmail($email),
                 'phone_number' => $claims['phone_number'],
                 'email_verified_at' => $claims['email_verified'] ? now() : null,
             ]);
@@ -89,6 +93,7 @@ class AuthController extends Controller
             $user->update([
                 'firebase_uid' => $user->firebase_uid ?: $claims['uid'],
                 'auth_provider' => $claims['provider'],
+                'role' => UserRoleResolver::resolveForEmail($user->email),
                 'phone_number' => $claims['phone_number'] ?: $user->phone_number,
                 'email_verified_at' => $user->email_verified_at ?: ($claims['email_verified'] ? now() : null),
             ]);
@@ -174,10 +179,12 @@ class AuthController extends Controller
                 'email' => $email,
                 'password' => Hash::make(Str::random(32)),
                 'auth_provider' => 'email_otp',
+                'role' => UserRoleResolver::resolveForEmail($email),
                 'email_verified_at' => now(),
             ]);
         } else {
             $user->update([
+                'role' => UserRoleResolver::resolveForEmail($user->email),
                 'email_verified_at' => $user->email_verified_at ?: now(),
             ]);
         }
@@ -197,6 +204,7 @@ class AuthController extends Controller
                 'name' => $user->name,
                 'email' => $user->email,
                 'auth_provider' => $user->auth_provider,
+                'role' => UserRoleResolver::isAdmin($user) ? 'admin' : 'user',
                 'phone_number' => $user->phone_number,
             ],
             'abilities' => $abilities,
@@ -227,6 +235,7 @@ class AuthController extends Controller
                 'name' => $user->name,
                 'email' => $user->email,
                 'auth_provider' => $user->auth_provider,
+                'role' => UserRoleResolver::isAdmin($user) ? 'admin' : 'user',
                 'phone_number' => $user->phone_number,
             ],
         ]);

@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>YUME STICKER - Kirim media, dapat stiker WhatsApp</title>
-    <meta name="description" content="Unggah gambar PNG, JPG, atau GIF dan klip audio hingga 5 detik. Dikonversi ke stiker WebP 512x512 siap pakai melalui REST API Sanctum.">
+    <meta name="description" content="Unggah gambar, GIF, atau video 5 detik dengan audio opsional atau rekaman VN. Dikonversi ke stiker WebP 512x512 siap pakai.">
     {{ \Illuminate\Support\Facades\Vite::fonts() }}
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
@@ -32,12 +32,11 @@
         </div>
     </div>
 
-    <!-- Centered Single-Column Container (max-w-lg = 512px, matching sticker.hisoka.net) -->
+    <!-- Centered Single-Column Container (max-w-lg = 512px) -->
     <main id="main" class="mx-auto w-full max-w-lg px-4 pb-28 pt-10">
 
         <!-- VIEW 1: BIKIN STIKER -->
         <section x-show="activeTab === 'studio'">
-            <!-- Hero Waveform + Headline -->
             <div class="mt-1">
                 <div class="flex items-center justify-between gap-3">
                     <div class="wave" aria-hidden="true">
@@ -53,20 +52,20 @@
                     Unggah media, dapat stiker.
                 </h1>
                 <p class="mt-2.5 text-sm leading-relaxed text-[var(--color-muted)]">
-                    Pilih gambar PNG, JPG, atau GIF dengan klip suara maksimal 5 detik. Dikonversi otomatis ke WebP 512x512 siap pakai dan disimpan ke galeri pack Anda.
+                    Pilih gambar, GIF, atau video maksimal 5 detik. Tambahkan audio atau rekam VN langsung (opsional jika video sudah bersuara).
                 </p>
             </div>
 
-            <!-- Main Form Card -->
+            <!-- Main Studio Card -->
             <div class="hs-card mt-7 p-5">
                 <template x-if="!token">
                     <div class="space-y-4">
                         <div class="flex items-baseline justify-between gap-3">
-                            <h2 class="text-sm font-semibold">Sesi Autentikasi Diperlukan</h2>
-                            <span class="text-xs text-[var(--color-muted)]">Sanctum</span>
+                            <h2 class="text-sm font-semibold">Masuk untuk mulai</h2>
+                            <span class="text-xs text-[var(--color-muted)]">Gratis</span>
                         </div>
                         <p class="text-sm leading-relaxed text-[var(--color-muted)]">
-                            Masuk dengan Google, Email &amp; Password Firebase, atau OTP 6 digit sebelum membuat stiker.
+                            Masuk sekali dengan Google, Email &amp; Password Firebase, atau kode OTP 6 digit untuk membuat dan menyimpan stiker Anda.
                         </p>
                         <div class="flex flex-wrap gap-2.5">
                             <button type="button" @click="activeTab = 'account'" class="hs-btn hs-btn-primary flex-1">
@@ -82,7 +81,7 @@
                 <template x-if="token">
                     <form @submit.prevent="submitCreate()" class="space-y-4" novalidate>
                         <div class="flex items-baseline justify-between gap-3">
-                            <span class="text-sm font-semibold">File gambar atau GIF</span>
+                            <label for="st-image" class="text-sm font-semibold">Gambar, GIF, atau Video (maks 5 dtk)</label>
                             <span class="text-xs text-[var(--color-muted)]">Wajib</span>
                         </div>
 
@@ -96,40 +95,91 @@
                         ></div>
 
                         <div>
-                            <label for="st-image" class="sr-only">Pilih gambar PNG, JPG, WebP, atau GIF</label>
                             <input
                                 id="st-image"
                                 type="file"
-                                accept="image/png,image/jpeg,image/webp,image/gif"
-                                @change="onImagePicked($event)"
+                                accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime"
+                                @change="onMediaPicked($event)"
                                 class="hs-input w-full min-h-[44px] px-3 py-2 text-xs"
                                 required
                             >
+                            <p class="mt-1 text-[11px] text-[var(--color-muted)]">Mendukung PNG, JPG, WebP, GIF, MP4, WebM, MOV.</p>
                             <p x-show="createErrors.image" x-cloak class="mt-1 text-xs font-medium text-[var(--color-danger)]" x-text="createErrors.image?.[0]"></p>
                         </div>
 
-                        <div>
+                        <!-- Optional Audio: Choose File OR Record VN -->
+                        <div class="space-y-2">
                             <div class="flex items-baseline justify-between gap-3">
-                                <label for="st-audio" class="text-sm font-semibold">Klip audio</label>
-                                <span class="text-xs text-[var(--color-muted)]">Opsional, maks 5 dtk</span>
+                                <span class="text-sm font-semibold">Suara / VN (maks 5 dtk)</span>
+                                <span class="text-xs text-[var(--color-muted)]" x-text="mediaIsVideo ? 'Opsional (otomatis ambil audio video)' : 'Opsional'"></span>
                             </div>
-                            <input
-                                id="st-audio"
-                                type="file"
-                                accept="audio/mpeg,audio/ogg,audio/wav,audio/mp4,audio/webm"
-                                @change="onAudioPicked($event)"
-                                class="hs-input mt-1.5 w-full min-h-[44px] px-3 py-2 text-xs"
-                            >
-                            <p x-show="createErrors.audio" x-cloak class="mt-1 text-xs font-medium text-[var(--color-danger)]" x-text="createErrors.audio?.[0]"></p>
-                            <p x-show="createForm.audio_duration_ms" x-cloak class="mt-1 text-xs text-[var(--color-muted)] yg-tabular">
-                                Durasi terdeteksi: <span x-text="(createForm.audio_duration_ms / 1000).toFixed(1) + ' detik'"></span>
+
+                            <div class="grid grid-cols-2 gap-1 rounded-lg border border-[var(--color-line)] bg-[var(--color-bg)] p-1">
+                                <button
+                                    type="button"
+                                    @click="audioMode = 'file'"
+                                    class="min-h-[36px] rounded-md text-xs font-semibold transition"
+                                    :class="audioMode === 'file' ? 'bg-[var(--color-surface2)] text-[var(--color-ink)]' : 'text-[var(--color-muted)]'"
+                                >
+                                    Pilih File Audio
+                                </button>
+                                <button
+                                    type="button"
+                                    @click="audioMode = 'vn'"
+                                    class="min-h-[36px] rounded-md text-xs font-semibold transition"
+                                    :class="audioMode === 'vn' ? 'bg-[var(--color-surface2)] text-[var(--color-ink)]' : 'text-[var(--color-muted)]'"
+                                >
+                                    Rekam VN
+                                </button>
+                            </div>
+
+                            <div x-show="audioMode === 'file'">
+                                <label for="st-audio" class="sr-only">Pilih file audio</label>
+                                <input
+                                    id="st-audio"
+                                    type="file"
+                                    accept="audio/mpeg,audio/ogg,audio/wav,audio/mp4,audio/webm"
+                                    @change="onAudioPicked($event)"
+                                    class="hs-input w-full min-h-[44px] px-3 py-2 text-xs"
+                                >
+                            </div>
+
+                            <div x-show="audioMode === 'vn'" x-cloak class="flex items-center gap-2">
+                                <button
+                                    type="button"
+                                    @click="toggleVnRecording()"
+                                    class="hs-btn flex-1 text-xs"
+                                    :class="vnRecording ? 'hs-btn-danger' : ''"
+                                >
+                                    <span x-text="vnRecording ? 'Hentikan Rekaman (' + (vnElapsedMs / 1000).toFixed(1) + 's / 5.0s)' : 'Mulai Rekam VN (maks 5 detik)'"></span>
+                                </button>
+                                <button
+                                    x-show="audioFile && !vnRecording"
+                                    type="button"
+                                    @click="clearAudio()"
+                                    class="hs-btn text-xs"
+                                >
+                                    Reset
+                                </button>
+                            </div>
+
+                            <p x-show="createErrors.audio" x-cloak class="text-xs font-medium text-[var(--color-danger)]" x-text="createErrors.audio?.[0]"></p>
+                            <p x-show="createForm.audio_duration_ms" x-cloak class="text-xs text-[var(--color-muted)] yg-tabular">
+                                Audio siap (<span x-text="(createForm.audio_duration_ms / 1000).toFixed(1) + ' detik'"></span>)
+                                <button type="button" @click="clearAudio()" class="ml-2 underline">Hapus audio</button>
                             </p>
                         </div>
 
-                        <div x-show="imagePreviewUrl" x-cloak class="flex items-center gap-3 rounded-lg border border-[var(--color-line)] bg-[var(--color-bg)] p-3">
-                            <img :src="imagePreviewUrl" alt="Preview stiker" class="h-16 w-16 shrink-0 rounded object-contain">
+                        <!-- Live Media + Audio Preview -->
+                        <div x-show="mediaPreviewUrl || audioPreviewUrl" x-cloak class="flex items-center gap-3 rounded-lg border border-[var(--color-line)] bg-[var(--color-bg)] p-3">
+                            <template x-if="mediaPreviewUrl && !mediaIsVideo">
+                                <img :src="mediaPreviewUrl" alt="Preview stiker" class="h-16 w-16 shrink-0 rounded object-contain">
+                            </template>
+                            <template x-if="mediaPreviewUrl && mediaIsVideo">
+                                <video :src="mediaPreviewUrl" muted autoplay loop playsinline class="h-16 w-16 shrink-0 rounded object-cover"></video>
+                            </template>
                             <div class="min-w-0 flex-1 space-y-1.5">
-                                <p class="text-xs text-[var(--color-muted)]">Pratinjau WebP 512x512</p>
+                                <p class="text-xs text-[var(--color-muted)]" x-text="mediaIsVideo ? 'Video akan dikonversi ke WebP animasi 512x512.' : 'Gambar akan dikonversi ke WebP 512x512.'"></p>
                                 <audio x-show="audioPreviewUrl" :src="audioPreviewUrl" controls class="h-8 w-full"></audio>
                             </div>
                         </div>
@@ -159,27 +209,27 @@
                         </label>
 
                         <button type="submit" :disabled="createLoading" class="hs-btn hs-btn-primary w-full">
-                            <span x-text="createLoading ? 'Sedang mengonversi...' : 'Buat stiker sekarang'"></span>
+                            <span x-text="createLoading ? 'Sedang memproses...' : 'Buat stiker sekarang'"></span>
                         </button>
                     </form>
                 </template>
             </div>
 
-            <!-- Cara Pakainya Card (matching sticker.hisoka.net section rhythm) -->
+            <!-- Cara Pakainya -->
             <div class="hs-card mt-6 p-5">
                 <h2 class="text-sm font-semibold">Cara pakainya</h2>
                 <ol class="mt-3 space-y-2.5 text-sm text-[var(--color-muted)]">
                     <li class="flex gap-2.5">
                         <span class="yg-mono text-xs font-semibold text-[var(--color-ink)]">1.</span>
-                        <span>Masuk lewat tab Akun menggunakan Google, Email/Password Firebase, atau kode OTP 6 digit.</span>
+                        <span>Masuk dengan Google, Email, atau kode OTP 6 digit di tab Akun.</span>
                     </li>
                     <li class="flex gap-2.5">
                         <span class="yg-mono text-xs font-semibold text-[var(--color-ink)]">2.</span>
-                        <span>Unggah gambar PNG/JPG/GIF dan klip suara opsional hingga 5 detik pada formulir di atas.</span>
+                        <span>Pilih gambar, GIF, atau video 5 detik. Tambahkan audio lewat file atau rekam VN langsung (opsional jika video sudah bersuara).</span>
                     </li>
                     <li class="flex gap-2.5">
                         <span class="yg-mono text-xs font-semibold text-[var(--color-ink)]">3.</span>
-                        <span>Server mengonversi media ke WebP 512x512, lalu hasilnya muncul di tab Galeri untuk diunduh atau dikirim ke WhatsApp.</span>
+                        <span>Unduh stiker .webp dari tab Galeri atau kirim ke WhatsApp saat bot aktif.</span>
                     </li>
                 </ol>
             </div>
@@ -207,7 +257,7 @@
         <section x-show="activeTab === 'gallery'" x-cloak class="space-y-5">
             <div>
                 <h1 class="yg-display text-[min(1.75rem,7.2vw)] font-semibold leading-snug tracking-tight">Galeri stiker</h1>
-                <p class="mt-1.5 text-sm text-[var(--color-muted)]">Putar audio, unduh .webp, ubah metadata, atau kirim langsung ke WhatsApp.</p>
+                <p class="mt-1.5 text-sm text-[var(--color-muted)]">Putar audio, unduh .webp, ubah metadata, atau kirim ke WhatsApp.</p>
             </div>
 
             <div x-show="token" class="hs-card p-4 space-y-3">
@@ -281,8 +331,7 @@
                             </div>
                             <div class="min-w-0 flex-1">
                                 <div class="flex flex-wrap items-center gap-1.5">
-                                    <span
-                                        class="yg-mono rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase"
+                                    <span class="yg-mono rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase"
                                         :style="sticker.sticker_type === 'audio'
                                             ? 'background-color: var(--color-ok-bg); color: var(--color-ok-text);'
                                             : 'background-color: var(--color-surface2); color: var(--color-muted);'"
@@ -312,22 +361,17 @@
             </div>
         </section>
 
-        <!-- VIEW 3: AKUN & AUTENTIKASI -->
+        <!-- VIEW 3: AKUN (Simplified Auth + User Dashboard) -->
         <section x-show="activeTab === 'account'" x-cloak class="space-y-5">
             <div>
-                <h1 class="yg-display text-[min(1.75rem,7.2vw)] font-semibold leading-snug tracking-tight" x-text="token ? 'Akun &amp; Token' : 'Masuk ke YUME STICKER'"></h1>
-                <p class="mt-1.5 text-sm text-[var(--color-muted)]" x-text="token ? 'Kelola sesi Bearer token Sanctum dan periksa log respons API.' : 'Gunakan Google Sign-In, Email &amp; Password Firebase, atau kode OTP 6 digit.'"></p>
+                <h1 class="yg-display text-[min(1.75rem,7.2vw)] font-semibold leading-snug tracking-tight" x-text="token ? 'Akun Anda' : 'Masuk ke YUME STICKER'"></h1>
+                <p class="mt-1.5 text-sm text-[var(--color-muted)]" x-text="token ? 'Informasi akun dan sesi login aktif.' : 'Pilih metode masuk yang paling cepat untuk Anda.'"></p>
             </div>
 
             <div class="hs-card p-5">
                 <template x-if="!token">
                     <div class="space-y-4">
-                        <button
-                            type="button"
-                            @click="loginWithGoogle()"
-                            :disabled="authLoading || !firebaseReady"
-                            class="hs-btn w-full"
-                        >
+                        <button type="button" @click="loginWithGoogle()" :disabled="authLoading || !firebaseReady" class="hs-btn w-full">
                             <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
                                 <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47a5.54 5.54 0 0 1-2.4 3.63v3h3.88c2.27-2.09 3.54-5.17 3.54-8.87Z"/>
                                 <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.9l-3.88-3c-1.07.72-2.45 1.15-4.05 1.15-3.12 0-5.76-2.1-6.7-4.93H1.3v3.09A12 12 0 0 0 12 24Z"/>
@@ -338,30 +382,13 @@
                         </button>
 
                         <div class="grid grid-cols-3 gap-1 rounded-lg border border-[var(--color-line)] bg-[var(--color-bg)] p-1" role="tablist" aria-label="Metode autentikasi">
-                            <button type="button" role="tab" :aria-selected="authTab === 'login'" @click="authTab = 'login'; authError = ''; authErrors = {}; authSuccess = '';" class="min-h-[40px] rounded-md text-xs font-semibold transition" :class="authTab === 'login' ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]' : 'text-[var(--color-muted)]'">Email</button>
+                            <button type="button" role="tab" :aria-selected="authTab === 'login'" @click="authTab = 'login'; authError = ''; authErrors = {}; authSuccess = '';" class="min-h-[40px] rounded-md text-xs font-semibold transition" :class="authTab === 'login' ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]' : 'text-[var(--color-muted)]'">Masuk</button>
                             <button type="button" role="tab" :aria-selected="authTab === 'otp'" @click="authTab = 'otp'; authError = ''; authErrors = {}; authSuccess = '';" class="min-h-[40px] rounded-md text-xs font-semibold transition" :class="authTab === 'otp' ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]' : 'text-[var(--color-muted)]'">OTP</button>
                             <button type="button" role="tab" :aria-selected="authTab === 'register'" @click="authTab = 'register'; authError = ''; authErrors = {}; authSuccess = '';" class="min-h-[40px] rounded-md text-xs font-semibold transition" :class="authTab === 'register' ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]' : 'text-[var(--color-muted)]'">Daftar</button>
                         </div>
 
                         <div x-show="authSuccess" x-cloak class="rounded-lg px-3 py-2 text-xs font-medium" style="background-color: var(--color-ok-bg); color: var(--color-ok-text);" x-text="authSuccess"></div>
                         <div x-show="authError" x-cloak role="alert" class="rounded-lg px-3 py-2 text-xs font-medium" style="background-color: var(--color-err-bg); color: var(--color-danger);" x-text="authError"></div>
-
-                        <fieldset>
-                            <legend class="text-xs font-semibold text-[var(--color-muted)]">Mode ability token Sanctum</legend>
-                            <div class="mt-1.5 grid grid-cols-4 gap-1.5">
-                                <template x-for="opt in modeOptions" :key="opt.value">
-                                    <label
-                                        class="flex min-h-[40px] cursor-pointer items-center justify-center rounded-lg border text-xs font-semibold transition"
-                                        :class="loginForm.mode === opt.value
-                                            ? 'border-[var(--color-accent)] bg-[var(--color-accent)] text-[var(--color-on-accent)]'
-                                            : 'border-[var(--color-line)] bg-[var(--color-bg)] text-[var(--color-ink)]'"
-                                    >
-                                        <input type="radio" name="login_mode" :value="opt.value" x-model="loginForm.mode" class="sr-only">
-                                        <span x-text="opt.label"></span>
-                                    </label>
-                                </template>
-                            </div>
-                        </fieldset>
 
                         <form x-show="authTab === 'login'" @submit.prevent="submitLogin()" class="space-y-3" novalidate>
                             <div>
@@ -371,18 +398,18 @@
                             </div>
                             <div>
                                 <label for="login-password" class="block text-xs font-semibold">Password</label>
-                                <input id="login-password" type="password" autocomplete="current-password" x-model="loginForm.password" placeholder="Minimal 8 karakter" class="hs-input mt-1 w-full min-h-[44px] px-3 py-2 text-sm" required>
+                                <input id="login-password" type="password" autocomplete="current-password" x-model="loginForm.password" placeholder="Masukkan password" class="hs-input mt-1 w-full min-h-[44px] px-3 py-2 text-sm" required>
                                 <p x-show="authErrors.password" x-cloak class="mt-1 text-xs font-medium text-[var(--color-danger)]" x-text="authErrors.password?.[0]"></p>
                             </div>
                             <button type="submit" :disabled="authLoading" class="hs-btn hs-btn-primary w-full">
-                                <span x-text="authLoading ? 'Memverifikasi...' : 'Masuk dengan Email'"></span>
+                                <span x-text="authLoading ? 'Memverifikasi...' : 'Masuk'"></span>
                             </button>
                         </form>
 
                         <div x-show="authTab === 'otp'" x-cloak class="space-y-3">
                             <div class="grid grid-cols-2 gap-1 rounded-lg border border-[var(--color-line)] bg-[var(--color-bg)] p-1">
-                                <button type="button" @click="otpChannel = 'email'; authError = ''; authSuccess = '';" class="min-h-[36px] rounded-md text-xs font-semibold transition" :class="otpChannel === 'email' ? 'bg-[var(--color-surface2)] text-[var(--color-ink)]' : 'text-[var(--color-muted)]'">Email OTP (6 Digit)</button>
-                                <button type="button" @click="otpChannel = 'phone'; authError = ''; authSuccess = '';" class="min-h-[36px] rounded-md text-xs font-semibold transition" :class="otpChannel === 'phone' ? 'bg-[var(--color-surface2)] text-[var(--color-ink)]' : 'text-[var(--color-muted)]'">SMS HP (Firebase)</button>
+                                <button type="button" @click="otpChannel = 'email'; authError = ''; authSuccess = '';" class="min-h-[36px] rounded-md text-xs font-semibold transition" :class="otpChannel === 'email' ? 'bg-[var(--color-surface2)] text-[var(--color-ink)]' : 'text-[var(--color-muted)]'">Email OTP</button>
+                                <button type="button" @click="otpChannel = 'phone'; authError = ''; authSuccess = '';" class="min-h-[36px] rounded-md text-xs font-semibold transition" :class="otpChannel === 'phone' ? 'bg-[var(--color-surface2)] text-[var(--color-ink)]' : 'text-[var(--color-muted)]'">SMS HP</button>
                             </div>
 
                             <form x-show="otpChannel === 'email'" @submit.prevent="emailOtpForm.sent ? verifyEmailOtp() : requestEmailOtp()" class="space-y-3" novalidate>
@@ -395,10 +422,10 @@
                                     <label for="otp-code" class="block text-xs font-semibold">Kode OTP 6 Digit</label>
                                     <input id="otp-code" type="text" inputmode="numeric" maxlength="6" x-model="emailOtpForm.code" placeholder="123456" class="hs-input yg-mono w-full min-h-[44px] px-3 py-2 text-sm tracking-widest" required>
                                     <p x-show="authErrors.code" x-cloak class="text-xs font-medium text-[var(--color-danger)]" x-text="authErrors.code?.[0]"></p>
-                                    <button type="button" @click="requestEmailOtp()" class="text-xs font-medium text-[var(--color-accent-text)] underline">Kirim ulang kode OTP</button>
+                                    <button type="button" @click="requestEmailOtp()" class="text-xs font-medium text-[var(--color-accent-text)] underline">Kirim ulang kode</button>
                                 </div>
                                 <button type="submit" :disabled="authLoading" class="hs-btn hs-btn-primary w-full">
-                                    <span x-text="authLoading ? 'Memproses...' : (emailOtpForm.sent ? 'Verifikasi OTP &amp; Masuk' : 'Kirim Kode OTP ke Email')"></span>
+                                    <span x-text="authLoading ? 'Memproses...' : (emailOtpForm.sent ? 'Verifikasi &amp; Masuk' : 'Kirim Kode OTP')"></span>
                                 </button>
                             </form>
 
@@ -408,19 +435,19 @@
                                     <input id="otp-phone" type="tel" x-model="phoneOtpForm.phone" placeholder="+6281234567890" class="hs-input mt-1 w-full min-h-[44px] px-3 py-2 text-sm" required>
                                 </div>
                                 <div x-show="phoneOtpForm.sent" x-cloak>
-                                    <label for="otp-sms-code" class="block text-xs font-semibold">Kode OTP SMS (6 Digit)</label>
+                                    <label for="otp-sms-code" class="block text-xs font-semibold">Kode OTP SMS</label>
                                     <input id="otp-sms-code" type="text" inputmode="numeric" maxlength="6" x-model="phoneOtpForm.code" placeholder="123456" class="hs-input yg-mono mt-1 w-full min-h-[44px] px-3 py-2 text-sm tracking-widest" required>
                                 </div>
                                 <div id="firebase-recaptcha-container"></div>
                                 <button type="submit" :disabled="authLoading || !firebaseReady" class="hs-btn hs-btn-primary w-full">
-                                    <span x-text="authLoading ? 'Memproses...' : (phoneOtpForm.sent ? 'Verifikasi SMS &amp; Masuk' : 'Kirim OTP SMS Firebase')"></span>
+                                    <span x-text="authLoading ? 'Memproses...' : (phoneOtpForm.sent ? 'Verifikasi &amp; Masuk' : 'Kirim OTP SMS')"></span>
                                 </button>
                             </form>
                         </div>
 
                         <form x-show="authTab === 'register'" x-cloak @submit.prevent="submitRegister()" class="space-y-3" novalidate>
                             <div>
-                                <label for="reg-name" class="block text-xs font-semibold">Nama Lengkap</label>
+                                <label for="reg-name" class="block text-xs font-semibold">Nama</label>
                                 <input id="reg-name" type="text" autocomplete="name" x-model="registerForm.name" placeholder="Nama Anda" class="hs-input mt-1 w-full min-h-[44px] px-3 py-2 text-sm" required>
                                 <p x-show="authErrors.name" x-cloak class="mt-1 text-xs font-medium text-[var(--color-danger)]" x-text="authErrors.name?.[0]"></p>
                             </div>
@@ -441,7 +468,7 @@
                                 </div>
                             </div>
                             <button type="submit" :disabled="authLoading" class="hs-btn hs-btn-primary w-full">
-                                <span x-text="authLoading ? 'Mendaftarkan...' : 'Buat Akun Baru'"></span>
+                                <span x-text="authLoading ? 'Mendaftar...' : 'Daftar &amp; Masuk'"></span>
                             </button>
                         </form>
                     </div>
@@ -454,7 +481,16 @@
                                 <span x-text="initials(user?.name)"></span>
                             </div>
                             <div class="min-w-0 flex-1">
-                                <p class="truncate text-base font-semibold" x-text="user?.name || 'Pengguna Aktif'"></p>
+                                <div class="flex items-center gap-2">
+                                    <p class="truncate text-base font-semibold" x-text="user?.name || 'Pengguna Aktif'"></p>
+                                    <span
+                                        class="yg-mono rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase"
+                                        :style="isAdmin()
+                                            ? 'background-color: var(--color-ok-bg); color: var(--color-ok-text);'
+                                            : 'background-color: var(--color-surface2); color: var(--color-muted);'"
+                                        x-text="user?.role || 'user'"
+                                    ></span>
+                                </div>
                                 <p class="truncate text-xs text-[var(--color-muted)]">
                                     <span x-text="user?.email || user?.phone_number"></span>
                                     <span class="yg-mono ml-1" x-text="'(' + (user?.auth_provider || 'local') + ')'"></span>
@@ -464,7 +500,7 @@
 
                         <div class="rounded-lg border border-[var(--color-line)] bg-[var(--color-bg)] p-3">
                             <div class="flex items-center justify-between gap-2">
-                                <span class="text-xs font-semibold text-[var(--color-muted)]">Bearer Token (<span class="yg-mono" x-text="mode"></span>)</span>
+                                <span class="text-xs font-semibold text-[var(--color-muted)]">Bearer Token API</span>
                                 <div class="flex gap-3">
                                     <button type="button" @click="showFullToken = !showFullToken" class="text-xs font-semibold text-[var(--color-accent-text)] underline" x-text="showFullToken ? 'Sembunyikan' : 'Tampilkan'"></button>
                                     <button type="button" @click="copyToken()" class="text-xs font-semibold text-[var(--color-accent-text)] underline" x-text="copiedToken ? 'Tersalin' : 'Salin'"></button>
@@ -473,13 +509,8 @@
                             <p class="yg-mono mt-1.5 break-all text-xs" x-text="maskedToken()"></p>
                         </div>
 
-                        <div class="flex flex-wrap gap-1.5">
-                            <template x-for="ab in abilities" :key="ab">
-                                <span class="yg-mono rounded border border-[var(--color-line)] bg-[var(--color-bg)] px-2 py-0.5 text-[11px]" x-text="ab"></span>
-                            </template>
-                        </div>
-
-                        <div class="flex gap-2">
+                        <div class="flex flex-wrap gap-2">
+                            <button x-show="isAdmin()" type="button" @click="activeTab = 'admin'; fetchAdminBot();" class="hs-btn hs-btn-primary flex-1 text-xs">Buka Panel Admin</button>
                             <button type="button" @click="checkProfile()" class="hs-btn flex-1 text-xs">Cek Profil</button>
                             <button type="button" @click="logout()" class="hs-btn flex-1 text-xs text-[var(--color-danger)]">Keluar</button>
                         </div>
@@ -488,8 +519,73 @@
             </div>
         </section>
 
+        <!-- VIEW 4: ADMIN BOT DASHBOARD (role === 'admin', gunturafandy5@gmail.com) -->
+        <section x-show="activeTab === 'admin' && isAdmin()" x-cloak class="space-y-5">
+            <div>
+                <h1 class="yg-display text-[min(1.75rem,7.2vw)] font-semibold leading-snug tracking-tight">Dashboard Admin Bot</h1>
+                <p class="mt-1.5 text-sm text-[var(--color-muted)]">Nyalakan/matikan bot WhatsApp (<span class="yg-mono">ourin-baileys</span>), atur worker URL, dan kelola batas studio.</p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div class="hs-card p-4">
+                    <p class="text-xs text-[var(--color-muted)]">Total Pengguna</p>
+                    <p class="yg-display yg-tabular mt-1 text-2xl font-bold" x-text="adminStats.total_users"></p>
+                </div>
+                <div class="hs-card p-4">
+                    <p class="text-xs text-[var(--color-muted)]">Total Stiker</p>
+                    <p class="yg-display yg-tabular mt-1 text-2xl font-bold" x-text="adminStats.total_stickers"></p>
+                </div>
+            </div>
+
+            <div class="hs-card p-5 space-y-4">
+                <div class="flex items-center justify-between gap-3">
+                    <div>
+                        <p class="text-sm font-semibold">Status Bot WhatsApp</p>
+                        <p class="text-xs text-[var(--color-muted)]">
+                            Status koneksi: <span class="yg-mono font-semibold text-[var(--color-ink)]" x-text="botForm.connection_status"></span>
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        @click="toggleAdminBot()"
+                        :disabled="adminSaving"
+                        class="hs-btn text-xs"
+                        :class="botForm.bot_enabled ? 'hs-btn-primary' : ''"
+                    >
+                        <span x-text="botForm.bot_enabled ? 'Bot Aktif (Matikan)' : 'Bot Mati (Nyalakan)'"></span>
+                    </button>
+                </div>
+
+                <div x-show="adminSuccess" x-cloak class="rounded-lg px-3 py-2 text-xs font-medium" style="background-color: var(--color-ok-bg); color: var(--color-ok-text);" x-text="adminSuccess"></div>
+                <div x-show="adminError" x-cloak role="alert" class="rounded-lg px-3 py-2 text-xs font-medium" style="background-color: var(--color-err-bg); color: var(--color-danger);" x-text="adminError"></div>
+
+                <form @submit.prevent="saveAdminBotSettings()" class="space-y-3 border-t border-[var(--color-line)] pt-4" novalidate>
+                    <div>
+                        <label for="bot-name" class="block text-xs font-semibold">Nama Bot</label>
+                        <input id="bot-name" type="text" x-model="botForm.bot_name" class="hs-input mt-1 w-full min-h-[44px] px-3 py-2 text-sm" required>
+                    </div>
+                    <div>
+                        <label for="bot-worker-url" class="block text-xs font-semibold">URL Worker ourin-baileys</label>
+                        <input id="bot-worker-url" type="url" x-model="botForm.worker_url" placeholder="http://192.168.1.105:4010" class="hs-input yg-mono mt-1 w-full min-h-[44px] px-3 py-2 text-sm">
+                    </div>
+                    <div>
+                        <label for="bot-max-dur" class="block text-xs font-semibold">Batas Durasi Video/Audio (detik)</label>
+                        <input id="bot-max-dur" type="number" min="1" max="10" x-model="botForm.max_duration_seconds" class="hs-input yg-tabular mt-1 w-full min-h-[44px] px-3 py-2 text-sm" required>
+                    </div>
+                    <label class="flex cursor-pointer items-center gap-2 text-xs text-[var(--color-muted)]">
+                        <input type="checkbox" x-model="botForm.allow_public_gallery" class="h-4 w-4 accent-[var(--color-accent)]">
+                        <span>Izinkan stiker tampil di galeri publik</span>
+                    </label>
+                    <div class="flex flex-col gap-2 pt-1 sm:flex-row">
+                        <button type="submit" :disabled="adminSaving" class="hs-btn hs-btn-primary flex-1 text-xs">Simpan Pengaturan</button>
+                        <button type="button" @click="connectAdminBot()" :disabled="adminSaving" class="hs-btn flex-1 text-xs">Hubungkan Worker WA</button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
         <!-- Compact API Telemetry Footer -->
-        <div class="hs-card p-4">
+        <div class="hs-card mt-6 p-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <span class="text-xs font-semibold text-[var(--color-muted)]">Respons API Terakhir</span>
                 <template x-if="lastApi">
@@ -510,25 +606,25 @@
         </div>
     </main>
 
-    <!-- Floating Centered Bottom Pill Dock (Glass Element #1, matching sticker.hisoka.net) -->
+    <!-- Floating Centered Bottom Pill Dock -->
     <nav class="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-[max(env(safe-area-inset-bottom),0.9rem)]" aria-label="Navigasi utama">
         <div class="hs-dock pointer-events-auto flex items-center gap-0.5 p-1">
             <button
                 type="button"
                 @click="activeTab = 'studio'"
-                class="flex min-h-[44px] min-w-[4.6rem] flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-semibold transition"
+                class="flex min-h-[44px] min-w-[4.2rem] flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-semibold transition"
                 :class="activeTab === 'studio' ? 'bg-[var(--color-accent)]/10 text-[var(--color-accent-text)]' : 'text-[var(--color-muted)] hover:text-[var(--color-ink)]'"
             >
                 <span class="wave wave-mini flex h-[14px] items-end" aria-hidden="true">
                     <i style="height:10px"></i><i style="height:5px"></i><i style="height:12px"></i><i style="height:6px"></i><i style="height:9px"></i>
                 </span>
-                <span>Bikin stiker</span>
+                <span>Bikin</span>
             </button>
 
             <button
                 type="button"
                 @click="activeTab = 'gallery'"
-                class="flex min-h-[44px] min-w-[4.6rem] flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-semibold transition"
+                class="flex min-h-[44px] min-w-[4.2rem] flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-semibold transition"
                 :class="activeTab === 'gallery' ? 'bg-[var(--color-accent)]/10 text-[var(--color-accent-text)]' : 'text-[var(--color-muted)] hover:text-[var(--color-ink)]'"
             >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -542,7 +638,7 @@
             <button
                 type="button"
                 @click="activeTab = 'account'"
-                class="flex min-h-[44px] min-w-[4.6rem] flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-semibold transition"
+                class="flex min-h-[44px] min-w-[4.2rem] flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-semibold transition"
                 :class="activeTab === 'account' ? 'bg-[var(--color-accent)]/10 text-[var(--color-accent-text)]' : 'text-[var(--color-muted)] hover:text-[var(--color-ink)]'"
             >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -553,9 +649,25 @@
             </button>
 
             <button
+                x-show="isAdmin()"
+                x-cloak
+                type="button"
+                @click="activeTab = 'admin'; fetchAdminBot();"
+                class="flex min-h-[44px] min-w-[4.2rem] flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-semibold transition"
+                :class="activeTab === 'admin' ? 'bg-[var(--color-accent)]/10 text-[var(--color-accent-text)]' : 'text-[var(--color-muted)] hover:text-[var(--color-ink)]'"
+            >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z"></path>
+                    <path d="M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"></path>
+                    <path d="M12 2v2m0 16v2m8-10h2M2 12h2"></path>
+                </svg>
+                <span>Admin</span>
+            </button>
+
+            <button
                 type="button"
                 @click="toggleTheme()"
-                class="flex min-h-[44px] min-w-[4.2rem] flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-semibold text-[var(--color-muted)] transition hover:text-[var(--color-ink)]"
+                class="flex min-h-[44px] min-w-[4rem] flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-semibold text-[var(--color-muted)] transition hover:text-[var(--color-ink)]"
                 :aria-label="theme === 'dark' ? 'Aktifkan tema terang' : 'Aktifkan tema gelap'"
             >
                 <svg x-show="theme === 'light'" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -570,7 +682,7 @@
         </div>
     </nav>
 
-    <!-- Modals (Glass Element #2, R-10) -->
+    <!-- Modals (Edit, Detail, Send WA, Delete) -->
     <div x-show="editOpen" x-cloak class="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-3 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-labelledby="edit-modal-title" @click.self="editOpen = false">
         <div class="hs-sheet max-h-[90dvh] w-full max-w-md overflow-y-auto p-5">
             <div class="flex items-center justify-between gap-3">

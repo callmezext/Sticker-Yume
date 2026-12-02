@@ -46,6 +46,10 @@ Seluruh 6 syarat wajib praktikum terpenuhi:
 | `PUT` | `/api/stickers/{id}` | `auth:sanctum`, `abilities:stickers:update` | Memperbarui metadata stiker (khusus pemilik) |
 | `DELETE` | `/api/stickers/{id}` | `auth:sanctum`, `abilities:stickers:delete` | Menghapus stiker beserta file medianya (khusus pemilik) |
 | `POST` | `/api/stickers/{id}/send-whatsapp` | `auth:sanctum`, `abilities:stickers:send` | Meneruskan stiker ke worker WhatsApp `ourin-baileys` (khusus pemilik) |
+| `GET` | `/api/admin/bot` | `auth:sanctum`, `admin` | Status & statistik bot WhatsApp (khusus `role: admin`) |
+| `PUT` | `/api/admin/bot` | `auth:sanctum`, `admin` | Memperbarui nama bot, URL worker, durasi maks, dan galeri publik |
+| `POST` | `/api/admin/bot/toggle` | `auth:sanctum`, `admin` | Menyalakan atau mematikan bot WhatsApp |
+| `POST` | `/api/admin/bot/connect` | `auth:sanctum`, `admin` | Menghubungkan Laravel ke worker `ourin-baileys` |
 
 Dokumentasi OpenAPI interaktif tersedia pada route `/docs/api` melalui paket `dedoc/scramble`.
 
@@ -70,9 +74,9 @@ Otorisasi diterapkan dalam dua lapis:
    - `delete`: `['stickers:read', 'stickers:delete']`
    - `manage`: `['stickers:read', 'stickers:create', 'stickers:update', 'stickers:delete', 'stickers:send']`
    - Token tanpa ability yang dipersyaratkan pada endpoint otomatis ditolak dengan HTTP `403 Forbidden`.
-2. **Lapis Kepemilikan Resource (`app/Trait/EnsureOwnerTrait.php` dan `app/Support/StickerOwnership.php`):**
-   - Operasi `edit`, `delete`, `sendWhatsApp`, serta `read` pada stiker privat (`is_public = false`) memanggil `$this->ensureOwner($request, $sticker)`.
-   - Jika `$sticker->user_id !== $request->user()->id`, sistem mengembalikan HTTP `403 Forbidden`.
+3. **Lapis Role Admin (`app/Http/Middleware/EnsureAdminMiddleware.php` & `app/Support/UserRoleResolver.php`):**
+   - Akun `gunturafandy5@gmail.com` otomatis mendapatkan `role = 'admin'`, sedangkan akun lain mendapatkan `role = 'user'`.
+   - Seluruh endpoint `/api/admin/bot*` dilindungi middleware `admin`; user biasa yang mencoba mengaksesnya akan ditolak dengan HTTP `403 Forbidden`.
 
 ### 3.3 CRUD dan Pemrosesan Media
 
@@ -117,10 +121,10 @@ Menguji logika murni tanpa ketergantungan HTTP atau database:
 php artisan test --compact
 ```
 
-- **Total test:** 64 test
-- **Lulus:** 64 passed (0 failed)
-- **Total assertions:** 217 assertions
-- **Durasi:** ~2.73 detik
+- **Total test:** 73 test
+- **Lulus:** 73 passed (0 failed)
+- **Total assertions:** 244 assertions
+- **Durasi:** ~1.77 detik
 
 ### 4.2 Hasil Pengujian Antarmuka & Responsif (YUME STICKER)
 

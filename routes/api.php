@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AdminBotController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\StickerController;
 use Illuminate\Support\Facades\Route;
@@ -33,5 +34,12 @@ Route::middleware('auth:sanctum')->group(function (): void {
 
     Route::middleware('abilities:stickers:send')->group(function (): void {
         Route::post('/stickers/{id}/send-whatsapp', [StickerController::class, 'sendWhatsApp']);
+    });
+
+    Route::middleware('admin')->prefix('admin')->group(function (): void {
+        Route::get('/bot', [AdminBotController::class, 'status']);
+        Route::put('/bot', [AdminBotController::class, 'update']);
+        Route::post('/bot/toggle', [AdminBotController::class, 'toggle']);
+        Route::post('/bot/connect', [AdminBotController::class, 'connect']);
     });
 });

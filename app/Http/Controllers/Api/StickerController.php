@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\SendStickerRequest;
 use App\Http\Requests\Api\StoreStickerRequest;
 use App\Http\Requests\Api\UpdateStickerRequest;
+use App\Models\BotSetting;
 use App\Models\Sticker;
 use App\Services\StickerMediaProcessor;
 use App\Support\StickerMetadataValidator;
@@ -75,13 +76,15 @@ class StickerController extends Controller
     public function add(StoreStickerRequest $request): JsonResponse
     {
         $validated = $request->validated();
+        $mediaFile = $request->file('image');
         $audioFile = $request->file('audio');
-        $hasAudio = $audioFile !== null;
 
-        $imageResult = $this->mediaProcessor->storeImage($request->file('image'), $hasAudio);
-        $audioResult = $hasAudio
+        $audioResult = $audioFile !== null
             ? $this->mediaProcessor->storeAudio($audioFile, isset($validated['audio_duration_ms']) ? (int) $validated['audio_duration_ms'] : null)
-            : null;
+            : $this->mediaProcessor->extractAudioFromVideo($mediaFile);
+
+        $hasAudio = $audioResult !== null;
+        $imageResult = $this->mediaProcessor->storeImage($mediaFile, $hasAudio);
 
         $sticker = Sticker::create([
             'user_id' => $request->user()->id,
@@ -147,11 +150,20 @@ class StickerController extends Controller
         $this->ensureOwner($request, $sticker);
 
         $target = StickerMetadataValidator::normalizeWhatsAppTarget((string) $request->validated('phone'));
-        $workerUrl = (string) config('services.whatsapp_worker.url', '');
+        $botSetting = BotSetting::current();
+
+        if (! $botSetting->bot_enabled) {
+            return response()->json([
+                'message' => 'Bot WhatsApp sedang dimatikan oleh Admin. Unduh file .webp secara langsung dari galeri.',
+                'target' => $target,
+            ], 503);
+        }
+
+        $workerUrl = trim((string) ($botSetting->worker_url ?: config('services.whatsapp_worker.url', '')));
 
         if ($workerUrl === '') {
             return response()->json([
-                'message' => 'Worker WhatsApp (ourin-baileys) belum dikonfigurasi pada WHATSAPP_WORKER_URL. Unduh file .webp secara langsung dari studio.',
+                'message' => 'Worker WhatsApp (ourin-baileys) belum dikonfigurasi oleh Admin. Unduh file .webp secara langsung dari studio.',
                 'target' => $target,
             ], 503);
         }

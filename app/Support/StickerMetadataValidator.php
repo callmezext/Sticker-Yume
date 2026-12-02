@@ -42,7 +42,7 @@ class StickerMetadataValidator
         }
 
         $normalized = strtolower(trim($mimeType));
-        if ($normalized === 'image/gif') {
+        if ($normalized === 'image/gif' || str_starts_with($normalized, 'video/')) {
             return 'animated';
         }
 
