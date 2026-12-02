@@ -559,6 +559,11 @@
                 <div x-show="adminSuccess" x-cloak class="rounded-lg px-3 py-2 text-xs font-medium" style="background-color: var(--color-ok-bg); color: var(--color-ok-text);" x-text="adminSuccess"></div>
                 <div x-show="adminError" x-cloak role="alert" class="rounded-lg px-3 py-2 text-xs font-medium" style="background-color: var(--color-err-bg); color: var(--color-danger);" x-text="adminError"></div>
 
+                <div x-show="adminQr" x-cloak class="flex flex-col items-center gap-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-bg)] p-4 text-center">
+                    <img :src="adminQr" alt="QR Code WhatsApp" class="h-56 w-56 rounded-lg bg-white p-2">
+                    <p class="text-xs text-[var(--color-muted)]">Buka WhatsApp -> Perangkat Tertaut -> Tautkan Perangkat, lalu scan QR ini. Setelah scan, klik lagi "Hubungkan Worker WA" untuk memastikan status <span class="yg-mono">connected</span>.</p>
+                </div>
+
                 <form @submit.prevent="saveAdminBotSettings()" class="space-y-3 border-t border-[var(--color-line)] pt-4" novalidate>
                     <div>
                         <label for="bot-name" class="block text-xs font-semibold">Nama Bot</label>

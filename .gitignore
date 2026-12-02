@@ -27,3 +27,6 @@ Homestead.yaml
 Thumbs.db
 /.commandcode/
 /database/database.sqlite
+
+/wa-worker/node_modules
+/wa-worker/session

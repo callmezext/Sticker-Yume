@@ -96,6 +96,7 @@ function yumeSticker() {
         adminSaving: false,
         adminError: '',
         adminSuccess: '',
+        adminQr: '',
         adminStats: { total_users: 0, total_stickers: 0 },
         botForm: {
             bot_name: 'YUME WA Bot',
@@ -793,6 +794,9 @@ function yumeSticker() {
             }
             if (res.data?.data) {
                 this.botForm = { ...this.botForm, ...res.data.data };
+                if (!this.botForm.worker_url) {
+                    this.botForm.worker_url = 'http://127.0.0.1:4010';
+                }
             }
             if (res.data?.stats) {
                 this.adminStats = res.data.stats;
@@ -851,7 +855,10 @@ function yumeSticker() {
                 return;
             }
             this.botForm = { ...this.botForm, ...res.data.data };
-            this.adminSuccess = res.data?.message || 'Terhubung ke worker WhatsApp.';
+            this.adminQr = res.data?.qr || '';
+            this.adminSuccess = this.adminQr
+                ? 'Scan QR Code di bawah ini menggunakan WhatsApp (Perangkat Tertaut).'
+                : (res.data?.message || 'Terhubung ke worker WhatsApp.');
             this.notify(this.adminSuccess, 'ok');
         },
 
