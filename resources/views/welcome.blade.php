@@ -346,17 +346,19 @@
                                 type="button"
                                 @click.stop="toggleStickerAudio(sticker)"
                                 :aria-label="playingStickerId === sticker.id ? 'Hentikan suara ' + sticker.title : 'Putar suara ' + sticker.title"
-                                class="absolute bottom-1.5 right-1.5 flex h-8 w-8 items-center justify-center rounded-full border shadow-sm transition"
+                                class="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full border shadow-sm transition"
                                 :class="playingStickerId === sticker.id
                                     ? 'border-[var(--color-accent)] bg-[var(--color-accent)] text-[var(--color-on-accent)]'
-                                    : 'border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-ink)] hover:border-[var(--color-accent)]'"
+                                    : 'border-[var(--color-line)] bg-[var(--color-surface)]/95 text-[var(--color-ink)] hover:border-[var(--color-accent)]'"
                             >
-                                <svg x-show="playingStickerId !== sticker.id" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                                    <path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l11-6.86a1 1 0 0 0 0-1.7l-11-6.86A1 1 0 0 0 8 5.14Z"/>
+                                <svg x-show="playingStickerId !== sticker.id" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
                                 </svg>
-                                <svg x-show="playingStickerId === sticker.id" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                                    <rect x="6" y="5" width="4" height="14" rx="1"/>
-                                    <rect x="14" y="5" width="4" height="14" rx="1"/>
+                                <svg x-show="playingStickerId === sticker.id" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor"/>
+                                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
                                 </svg>
                             </button>
                         </div>
