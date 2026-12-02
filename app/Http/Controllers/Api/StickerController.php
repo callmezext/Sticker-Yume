@@ -75,18 +75,33 @@ class StickerController extends Controller
         ]);
     }
 
+    public function createGuest(StoreStickerRequest $request): JsonResponse
+    {
+        $validated = $request->validated();
+        ['audioResult' => $audioResult, 'imageResult' => $imageResult] = $this->processUploadedStickerMedia($request, $validated);
+
+        return response()->json([
+            'message' => 'Stiker berhasil dibuat tanpa login (mode tamu).',
+            'data' => [
+                'guest' => true,
+                'title' => trim($validated['title']),
+                'pack_name' => StickerMetadataValidator::sanitizePackName($validated['pack_name']),
+                'author_name' => trim($validated['author_name']),
+                'emojis' => isset($validated['emojis']) ? trim((string) $validated['emojis']) : null,
+                'sticker_type' => $imageResult['sticker_type'],
+                'mime_type' => $imageResult['mime_type'],
+                'file_size' => $imageResult['file_size'],
+                'audio_duration_ms' => $audioResult['duration_ms'] ?? null,
+                'image_url' => Storage::url($imageResult['path']),
+                'audio_url' => isset($audioResult['path']) ? Storage::url($audioResult['path']) : null,
+            ],
+        ], 201);
+    }
+
     public function add(StoreStickerRequest $request): JsonResponse
     {
         $validated = $request->validated();
-        $mediaFile = $request->file('image');
-        $audioFile = $request->file('audio');
-
-        $audioResult = $audioFile !== null
-            ? $this->mediaProcessor->storeAudio($audioFile, isset($validated['audio_duration_ms']) ? (int) $validated['audio_duration_ms'] : null)
-            : $this->mediaProcessor->extractAudioFromVideo($mediaFile);
-
-        $hasAudio = $audioResult !== null;
-        $imageResult = $this->mediaProcessor->storeImage($mediaFile, $hasAudio);
+        ['audioResult' => $audioResult, 'imageResult' => $imageResult] = $this->processUploadedStickerMedia($request, $validated);
 
         $sticker = Sticker::create([
             'share_code' => 'STK-'.strtoupper(Str::random(6)),
@@ -110,6 +125,28 @@ class StickerController extends Controller
             'message' => 'Stiker berhasil dibuat dan disimpan',
             'data' => $this->formatSticker($sticker, $request->user()->id),
         ], 201);
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     * @return array{audioResult: array{path: string, duration_ms: int}|null, imageResult: array{path: string, mime_type: string, file_size: int, sticker_type: string}}
+     */
+    private function processUploadedStickerMedia(StoreStickerRequest $request, array $validated): array
+    {
+        $mediaFile = $request->file('image');
+        $audioFile = $request->file('audio');
+
+        $audioResult = $audioFile !== null
+            ? $this->mediaProcessor->storeAudio($audioFile, isset($validated['audio_duration_ms']) ? (int) $validated['audio_duration_ms'] : null)
+            : $this->mediaProcessor->extractAudioFromVideo($mediaFile);
+
+        $hasAudio = $audioResult !== null;
+        $imageResult = $this->mediaProcessor->storeImage($mediaFile, $hasAudio);
+
+        return [
+            'audioResult' => $audioResult,
+            'imageResult' => $imageResult,
+        ];
     }
 
     public function edit(int $id, UpdateStickerRequest $request): JsonResponse

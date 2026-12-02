@@ -137,6 +137,7 @@ function yumeSticker() {
         createLoading: false,
         createError: '',
         createErrors: {},
+        guestResult: null,
 
         adminLoading: false,
         adminSaving: false,
@@ -845,13 +846,21 @@ function yumeSticker() {
                 }
             }
 
-            const res = await this.apiRequest('POST', '/api/stickers', fd, true);
+            const endpoint = this.token ? '/api/stickers' : '/api/studio/guest';
+            const res = await this.apiRequest('POST', endpoint, fd, true);
             this.createLoading = false;
 
             if (!res.ok) {
                 this.createErrors = res.data?.errors || {};
                 this.createError = res.data?.message || 'Gagal membuat stiker. Periksa kembali isian dan file.';
                 return;
+            }
+
+            const wasGuest = !this.token;
+            if (wasGuest) {
+                this.guestResult = res.data?.data || null;
+            } else {
+                this.guestResult = null;
             }
 
             this.createForm = {
@@ -869,6 +878,10 @@ function yumeSticker() {
             const mediaInput = document.getElementById('st-image');
             if (mediaInput) {
                 mediaInput.value = '';
+            }
+            if (wasGuest) {
+                this.notify('Stiker selesai dibuat! Unduh .webp atau masuk untuk simpan & kirim ke WA.', 'ok');
+                return;
             }
             this.notify('Stiker berhasil dikonversi dan disimpan.', 'ok');
             this.activeTab = 'gallery';

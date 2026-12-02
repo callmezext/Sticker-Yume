@@ -4,6 +4,7 @@ use App\Models\BotSetting;
 use App\Models\Sticker;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
@@ -83,4 +84,25 @@ it('mengirim stiker langsung ke whatsapp_jid tertaut tanpa mengisi nomor manual'
     $this->postJson("/api/stickers/{$sticker->id}/send-whatsapp", [])
         ->assertOk()
         ->assertJsonPath('target', '146356144459782@lid');
+});
+
+it('mengizinkan tamu membuat stiker tanpa login tanpa menyimpan ke database', function (): void {
+    Storage::fake('public');
+
+    $response = $this->post('/api/studio/guest', [
+        'title' => 'Stiker Tamu',
+        'pack_name' => 'Yume Pack',
+        'author_name' => 'Tamu',
+        'image' => UploadedFile::fake()->image('tamu.png', 512, 512),
+        'audio' => UploadedFile::fake()->create('suara.ogg', 64, 'audio/ogg'),
+    ], ['Accept' => 'application/json']);
+
+    $response->assertCreated()
+        ->assertJsonPath('data.guest', true)
+        ->assertJsonPath('data.sticker_type', 'audio')
+        ->assertJsonStructure([
+            'data' => ['title', 'pack_name', 'author_name', 'image_url', 'audio_url'],
+        ]);
+
+    expect(Sticker::count())->toBe(0);
 });

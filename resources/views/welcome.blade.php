@@ -58,28 +58,17 @@
 
             <!-- Main Studio Card -->
             <div class="hs-card mt-7 p-5">
-                <template x-if="!token">
-                    <div class="space-y-4">
-                        <div class="flex items-baseline justify-between gap-3">
-                            <h2 class="text-sm font-semibold">Masuk untuk mulai</h2>
-                            <span class="text-xs text-[var(--color-muted)]">Gratis</span>
-                        </div>
-                        <p class="text-sm leading-relaxed text-[var(--color-muted)]">
-                            Masuk sekali dengan Google, Email &amp; Password Firebase, atau kode OTP 6 digit untuk membuat dan menyimpan stiker Anda.
-                        </p>
-                        <div class="flex flex-wrap gap-2.5">
-                            <button type="button" @click="activeTab = 'account'" class="hs-btn hs-btn-primary flex-1">
-                                Masuk / Daftar
-                            </button>
-                            <a href="/docs/api" target="_blank" rel="noopener noreferrer" class="hs-btn">
-                                Docs API
-                            </a>
-                        </div>
-                    </div>
-                </template>
+                <div
+                    x-show="!token"
+                    class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--color-line)] bg-[var(--color-bg)] px-3 py-2.5 text-xs"
+                >
+                    <span class="text-[var(--color-muted)]">Mode Tamu: buat &amp; unduh stiker tanpa login.</span>
+                    <button type="button" @click="activeTab = 'account'" class="font-semibold text-[var(--color-accent-text)] underline underline-offset-2">
+                        Masuk untuk simpan &amp; kirim WA
+                    </button>
+                </div>
 
-                <template x-if="token">
-                    <form @submit.prevent="submitCreate()" class="space-y-4" novalidate>
+                <form @submit.prevent="submitCreate()" class="space-y-4" novalidate>
                         <div class="flex items-baseline justify-between gap-3">
                             <label for="st-image" class="text-sm font-semibold">Gambar, GIF, atau Video (maks 5 dtk)</label>
                             <span class="text-xs text-[var(--color-muted)]">Wajib</span>
@@ -203,16 +192,40 @@
                             </div>
                         </div>
 
-                        <label class="flex cursor-pointer items-center gap-2 text-xs text-[var(--color-muted)]">
+                        <label x-show="token" class="flex cursor-pointer items-center gap-2 text-xs text-[var(--color-muted)]">
                             <input type="checkbox" x-model="createForm.is_public" class="h-4 w-4 accent-[var(--color-accent)]">
                             <span>Tampilkan di galeri publik</span>
                         </label>
 
                         <button type="submit" :disabled="createLoading" class="hs-btn hs-btn-primary w-full">
-                            <span x-text="createLoading ? 'Sedang memproses...' : 'Buat stiker sekarang'"></span>
+                            <span x-text="createLoading ? 'Sedang memproses...' : (token ? 'Buat & simpan stiker' : 'Buat stiker sekarang')"></span>
                         </button>
                     </form>
-                </template>
+            </div>
+
+            <!-- Guest Result Card -->
+            <div x-show="guestResult" x-cloak class="hs-card mt-5 p-5 space-y-3.5">
+                <div class="flex items-center justify-between gap-2">
+                    <h2 class="text-sm font-semibold">Hasil Stiker Anda</h2>
+                    <span class="yg-mono rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase" style="background-color: var(--color-ok-bg); color: var(--color-ok-text);" x-text="guestResult?.sticker_type"></span>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div class="flex h-24 w-24 shrink-0 items-center justify-center rounded-xl border border-[var(--color-line)] bg-[var(--color-bg)] p-2">
+                        <img :src="guestResult?.image_url" :alt="guestResult?.title" class="h-full w-full object-contain">
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <p class="truncate text-sm font-semibold" x-text="guestResult?.title"></p>
+                        <p class="truncate text-xs text-[var(--color-muted)]">Pack: <span class="text-[var(--color-ink)]" x-text="guestResult?.pack_name"></span></p>
+                        <p class="mt-0.5 text-[11px] text-[var(--color-muted)] yg-tabular" x-text="formatBytes(guestResult?.file_size)"></p>
+                    </div>
+                </div>
+                <div x-show="guestResult?.audio_url">
+                    <audio :src="guestResult?.audio_url" controls class="h-9 w-full"></audio>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <a :href="guestResult?.image_url" :download="(guestResult?.title || 'sticker') + '.webp'" class="hs-btn hs-btn-primary flex-1 text-xs">Unduh .webp</a>
+                    <button type="button" @click="activeTab = 'account'" class="hs-btn flex-1 text-xs">Masuk &amp; Kirim WA</button>
+                </div>
             </div>
 
             <!-- Cara Pakainya -->
@@ -221,15 +234,15 @@
                 <ol class="mt-3 space-y-2.5 text-sm text-[var(--color-muted)]">
                     <li class="flex gap-2.5">
                         <span class="yg-mono text-xs font-semibold text-[var(--color-ink)]">1.</span>
-                        <span>Masuk dengan Google, Email, atau kode OTP 6 digit di tab Akun.</span>
+                        <span>Pilih gambar, GIF, atau video 5 detik, lalu tambahkan audio atau rekam VN langsung (bisa tanpa login).</span>
                     </li>
                     <li class="flex gap-2.5">
                         <span class="yg-mono text-xs font-semibold text-[var(--color-ink)]">2.</span>
-                        <span>Pilih gambar, GIF, atau video 5 detik. Tambahkan audio lewat file atau rekam VN langsung (opsional jika video sudah bersuara).</span>
+                        <span>Unduh hasil .webp secara langsung, atau masuk di tab Akun untuk menyimpan ke galeri global.</span>
                     </li>
                     <li class="flex gap-2.5">
                         <span class="yg-mono text-xs font-semibold text-[var(--color-ink)]">3.</span>
-                        <span>Unduh stiker .webp dari tab Galeri atau kirim ke WhatsApp saat bot aktif.</span>
+                        <span>Tautkan WhatsApp atau klik Ambil di WA untuk mengirim stiker dan stiker bersuara langsung ke chat Anda.</span>
                     </li>
                 </ol>
             </div>

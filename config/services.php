@@ -44,7 +44,7 @@ return [
     ],
 
     'saweria' => [
-        'url' => env('SAWERIA_URL', 'https://saweria.co/yume'),
+        'url' => env('SAWERIA_URL', 'https://saweria.co/GunturAfandy'),
     ],
 
 ];
