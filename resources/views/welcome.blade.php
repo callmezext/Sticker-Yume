@@ -346,10 +346,10 @@
                                 type="button"
                                 @click.stop="toggleStickerAudio(sticker)"
                                 :aria-label="playingStickerId === sticker.id ? 'Hentikan suara ' + sticker.title : 'Putar suara ' + sticker.title"
-                                class="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full border shadow-sm transition"
+                                class="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full border backdrop-blur-sm transition"
                                 :class="playingStickerId === sticker.id
-                                    ? 'border-[var(--color-accent)] bg-[var(--color-accent)] text-[var(--color-on-accent)]'
-                                    : 'border-[var(--color-line)] bg-[var(--color-surface)]/95 text-[var(--color-ink)] hover:border-[var(--color-accent)]'"
+                                    ? 'border-[var(--color-accent)] bg-[var(--color-accent)]/85 text-[var(--color-on-accent)]'
+                                    : 'border-white/25 bg-black/45 text-white hover:bg-black/65'"
                             >
                                 <svg x-show="playingStickerId !== sticker.id" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
