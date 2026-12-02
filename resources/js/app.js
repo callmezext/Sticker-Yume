@@ -865,7 +865,7 @@ function yumeSticker() {
             if (this.adminQr) {
                 this.adminSuccess = 'Scan QR Code di bawah ini menggunakan WhatsApp (Perangkat Tertaut).';
                 this.startAdminQrPolling();
-            } else if (this.botForm.connection_status === 'connecting' || this.botForm.connection_status === 'pairing') {
+            } else if (this.botForm.connection_status !== 'connected') {
                 this.adminSuccess = 'Menyiapkan QR Code WhatsApp...';
                 this.startAdminQrPolling();
             } else {
@@ -882,7 +882,7 @@ function yumeSticker() {
                 return;
             }
             this.adminQrTimer = setInterval(() => {
-                if (this.activeTab === 'admin' && (this.adminQr || this.botForm.connection_status === 'connecting' || this.botForm.connection_status === 'pairing')) {
+                if (this.activeTab === 'admin' && this.botForm.connection_status !== 'connected') {
                     this.connectAdminBot(true);
                 } else {
                     this.stopAdminQrPolling();

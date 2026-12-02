@@ -72,8 +72,11 @@ async function ensureSocket() {
             }
         });
 
-        // Wait briefly so initial QR or open event settles for /connect response
-        await new Promise((resolve) => setTimeout(resolve, 1800));
+        // Wait up to 5s for initial QR or open connection event
+        const deadline = Date.now() + 5000;
+        while (Date.now() < deadline && !latestQrDataUrl && connectionStatus !== 'connected') {
+            await new Promise((resolve) => setTimeout(resolve, 250));
+        }
         return sock;
     })();
 
