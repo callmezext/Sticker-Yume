@@ -181,7 +181,8 @@ class StickerController extends Controller
             : $this->mediaProcessor->extractAudioFromVideo($mediaFile);
 
         $hasAudio = $audioResult !== null;
-        $imageResult = $this->mediaProcessor->storeImage($mediaFile, $hasAudio);
+        $aspectMode = (string) ($validated['aspect_mode'] ?? 'square');
+        $imageResult = $this->mediaProcessor->storeImage($mediaFile, $hasAudio, $aspectMode);
 
         return [
             'audioResult' => $audioResult,

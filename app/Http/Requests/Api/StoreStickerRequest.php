@@ -25,6 +25,7 @@ class StoreStickerRequest extends FormRequest
             'image' => ['required', 'file', 'mimes:png,jpg,jpeg,webp,gif,mp4,webm,mov', 'max:15360'],
             'audio' => ['nullable', 'file', 'mimes:mp3,ogg,wav,m4a,webm', 'max:3072'],
             'audio_duration_ms' => ['nullable', 'integer', 'min:100', 'max:'.StickerMetadataValidator::MAX_AUDIO_DURATION_MS],
+            'aspect_mode' => ['nullable', 'string', 'in:square,original'],
             'is_public' => ['nullable', 'boolean'],
         ];
     }

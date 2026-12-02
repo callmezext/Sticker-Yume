@@ -18,6 +18,10 @@ const STORAGE_KEYS = {
     user: 'yume_sticker_user',
     abilities: 'yume_sticker_abilities',
     activeTab: 'yume_sticker_active_tab',
+    savedWaPhone: 'yume_sticker_saved_wa_phone',
+    aspectMode: 'yume_sticker_aspect_mode',
+    studioDefaults: 'yume_sticker_studio_defaults',
+    guestStickers: 'yume_sticker_guest_stickers',
 };
 
 const I18N = {
@@ -125,6 +129,7 @@ function yumeSticker() {
             pack_name: 'Yume Pack',
             author_name: '',
             emojis: '',
+            aspect_mode: 'square',
             is_public: true,
             audio_duration_ms: null,
         },
@@ -143,6 +148,8 @@ function yumeSticker() {
         createError: '',
         createErrors: {},
         guestResult: null,
+        guestStickers: [],
+        savedWaPhone: '',
 
         adminLoading: false,
         adminSaving: false,
@@ -216,6 +223,27 @@ function yumeSticker() {
             const savedLang = localStorage.getItem(STORAGE_KEYS.lang);
             if (savedLang === 'id' || savedLang === 'en') {
                 this.lang = savedLang;
+            }
+
+            this.savedWaPhone = localStorage.getItem(STORAGE_KEYS.savedWaPhone) || '';
+            const savedAspect = localStorage.getItem(STORAGE_KEYS.aspectMode);
+            if (savedAspect === 'square' || savedAspect === 'original') {
+                this.createForm.aspect_mode = savedAspect;
+            }
+            try {
+                const defs = JSON.parse(localStorage.getItem(STORAGE_KEYS.studioDefaults) || 'null');
+                if (defs?.pack_name) {
+                    this.createForm.pack_name = defs.pack_name;
+                }
+                if (defs?.author_name) {
+                    this.createForm.author_name = defs.author_name;
+                }
+                const savedGuest = JSON.parse(localStorage.getItem(STORAGE_KEYS.guestStickers) || '[]');
+                if (Array.isArray(savedGuest)) {
+                    this.guestStickers = savedGuest;
+                }
+            } catch {
+                this.guestStickers = [];
             }
 
             this.token = localStorage.getItem(STORAGE_KEYS.token) || '';
@@ -859,6 +887,7 @@ function yumeSticker() {
             if (this.createForm.emojis) {
                 fd.append('emojis', this.createForm.emojis);
             }
+            fd.append('aspect_mode', this.createForm.aspect_mode || 'square');
             fd.append('is_public', this.createForm.is_public ? '1' : '0');
             if (this.mediaFile) {
                 fd.append('image', this.mediaFile);
@@ -880,18 +909,29 @@ function yumeSticker() {
                 return;
             }
 
+            const keptAspect = this.createForm.aspect_mode || 'square';
+            const keptPack = this.createForm.pack_name || 'Yume Pack';
+            const keptAuthor = this.createForm.author_name || this.user?.name || '';
+            localStorage.setItem(STORAGE_KEYS.aspectMode, keptAspect);
+            localStorage.setItem(STORAGE_KEYS.studioDefaults, JSON.stringify({ pack_name: keptPack, author_name: keptAuthor }));
+
             const wasGuest = !this.token;
             if (wasGuest) {
                 this.guestResult = res.data?.data || null;
+                if (this.guestResult) {
+                    this.guestStickers = [this.guestResult, ...this.guestStickers].slice(0, 24);
+                    localStorage.setItem(STORAGE_KEYS.guestStickers, JSON.stringify(this.guestStickers));
+                }
             } else {
                 this.guestResult = null;
             }
 
             this.createForm = {
                 title: '',
-                pack_name: 'Yume Pack',
-                author_name: this.user?.name || '',
+                pack_name: keptPack,
+                author_name: keptAuthor,
                 emojis: '',
+                aspect_mode: keptAspect,
                 is_public: true,
                 audio_duration_ms: null,
             };
@@ -1129,9 +1169,40 @@ function yumeSticker() {
             this.detailSticker = res.data?.data || this.detailSticker;
         },
 
+        setAspectMode(mode) {
+            if (mode !== 'square' && mode !== 'original') {
+                return;
+            }
+            this.createForm.aspect_mode = mode;
+            localStorage.setItem(STORAGE_KEYS.aspectMode, mode);
+        },
+
+        saveWaPhone() {
+            const cleaned = String(this.sendPhone || '').trim();
+            if (!cleaned) {
+                this.notify('Masukkan nomor WhatsApp terlebih dahulu.', 'warn');
+                return;
+            }
+            this.savedWaPhone = cleaned;
+            localStorage.setItem(STORAGE_KEYS.savedWaPhone, cleaned);
+            this.notify('Nomor WhatsApp tersimpan di perangkat ini.', 'ok');
+        },
+
+        clearSavedWaPhone() {
+            this.savedWaPhone = '';
+            this.sendPhone = '';
+            localStorage.removeItem(STORAGE_KEYS.savedWaPhone);
+            this.notify('Nomor tersimpan dihapus dari perangkat.', 'ok');
+        },
+
+        removeGuestSticker(index) {
+            this.guestStickers.splice(index, 1);
+            localStorage.setItem(STORAGE_KEYS.guestStickers, JSON.stringify(this.guestStickers));
+        },
+
         openSendModal(sticker) {
             this.sendTarget = sticker;
-            this.sendPhone = '';
+            this.sendPhone = this.savedWaPhone || '';
             this.sendError = '';
             this.sendErrors = {};
             this.sendSuccess = '';

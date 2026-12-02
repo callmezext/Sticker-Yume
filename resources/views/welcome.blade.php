@@ -238,6 +238,28 @@
                             </div>
                         </div>
 
+                        <div class="space-y-1.5">
+                            <span class="block text-xs font-semibold">Ukuran Stiker</span>
+                            <div class="grid grid-cols-2 gap-1.5 rounded-lg border border-[var(--color-line)] bg-[var(--color-bg)] p-1">
+                                <button
+                                    type="button"
+                                    @click="setAspectMode('square')"
+                                    class="min-h-[36px] rounded-md text-xs font-semibold transition"
+                                    :class="createForm.aspect_mode === 'square' ? 'bg-white/90 text-[#111114]' : 'text-[var(--color-muted)]'"
+                                >
+                                    1:1 (512x512)
+                                </button>
+                                <button
+                                    type="button"
+                                    @click="setAspectMode('original')"
+                                    class="min-h-[36px] rounded-md text-xs font-semibold transition"
+                                    :class="createForm.aspect_mode === 'original' ? 'bg-white/90 text-[#111114]' : 'text-[var(--color-muted)]'"
+                                >
+                                    Ukuran Asli
+                                </button>
+                            </div>
+                        </div>
+
                         <label x-show="token" class="flex cursor-pointer items-center gap-2 text-xs text-[var(--color-muted)]">
                             <input type="checkbox" x-model="createForm.is_public" class="h-4 w-4 accent-[var(--color-accent)]">
                             <span>Tampilkan di galeri publik</span>
@@ -281,6 +303,32 @@
                 <div class="flex flex-wrap gap-2">
                     <a :href="guestResult?.image_url" :download="(guestResult?.title || 'sticker') + '.webp'" class="hs-btn hs-btn-primary flex-1 text-xs">Unduh .webp</a>
                     <button type="button" @click="openSendModal(guestResult)" class="hs-btn flex-1 text-xs">Kirim ke WA</button>
+                </div>
+            </div>
+
+            <!-- Local Device Guest Stickers History (Persistent in localStorage) -->
+            <div x-show="!token && guestStickers.length > 0" x-cloak class="hs-card mt-5 p-4 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <h2 class="text-sm font-semibold">Tersimpan di Perangkat (<span class="yg-tabular" x-text="guestStickers.length"></span>)</h2>
+                    <span class="text-[11px] text-[var(--color-muted)]">Lokal</span>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <template x-for="(gst, gIdx) in guestStickers" :key="'gst-' + gIdx + '-' + gst.image_url">
+                        <div class="relative rounded-xl border border-[var(--color-line)] bg-[var(--color-bg)] p-2 text-center">
+                            <button
+                                type="button"
+                                @click="removeGuestSticker(gIdx)"
+                                aria-label="Hapus dari riwayat perangkat"
+                                class="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/45 text-[10px] text-white hover:bg-black/70"
+                            >&times;</button>
+                            <img :src="gst.image_url" :alt="gst.title" class="mx-auto h-14 w-14 object-contain">
+                            <p class="mt-1 truncate text-[11px] font-medium" x-text="gst.title"></p>
+                            <div class="mt-1.5 flex gap-1">
+                                <a :href="gst.image_url" :download="(gst.title || 'sticker') + '.webp'" class="hs-btn min-h-[28px] flex-1 px-1 py-0.5 text-[10px]">Unduh</a>
+                                <button type="button" @click="openSendModal(gst)" class="hs-btn min-h-[28px] flex-1 px-1 py-0.5 text-[10px]">WA</button>
+                            </div>
+                        </div>
+                    </template>
                 </div>
             </div>
 
@@ -1003,10 +1051,26 @@
             <div x-show="sendError" x-cloak role="alert" class="mt-3 rounded-lg px-3 py-2 text-xs font-medium" style="background-color: var(--color-warn-bg); color: var(--color-warn-text);" x-text="sendError"></div>
             <form @submit.prevent="submitSendWhatsApp()" class="mt-4 space-y-3" novalidate>
                 <div>
-                    <label for="wa-phone" class="block text-xs font-semibold">
-                        <span x-text="waLinkInfo.whatsapp_linked ? 'Nomor WA Lain (opsional, akun Anda sudah tertaut)' : 'Nomor WhatsApp Tujuan'"></span>
-                    </label>
-                    <input id="wa-phone" type="tel" x-model="sendPhone" :placeholder="waLinkInfo.whatsapp_linked ? 'Kosongkan untuk kirim ke WA tertaut Anda' : '081234567890'" class="hs-input mt-1 w-full min-h-[44px] px-3 py-2 text-sm">
+                    <div class="flex items-center justify-between gap-2">
+                        <label for="wa-phone" class="block text-xs font-semibold">
+                            <span x-text="waLinkInfo.whatsapp_linked ? 'Nomor WA Lain (opsional, akun Anda sudah tertaut)' : 'Nomor WhatsApp Tujuan'"></span>
+                        </label>
+                        <button
+                            x-show="savedWaPhone"
+                            x-cloak
+                            type="button"
+                            @click="clearSavedWaPhone()"
+                            class="text-[11px] text-[var(--color-muted)] underline"
+                        >
+                            Hapus tersimpan
+                        </button>
+                    </div>
+                    <div class="mt-1 flex gap-2">
+                        <input id="wa-phone" type="tel" x-model="sendPhone" :placeholder="waLinkInfo.whatsapp_linked ? 'Kosongkan untuk kirim ke WA tertaut Anda' : '081234567890'" class="hs-input min-h-[44px] flex-1 px-3 py-2 text-sm">
+                        <button type="button" @click="saveWaPhone()" class="hs-btn shrink-0 px-3 text-xs">
+                            Simpan Nomor
+                        </button>
+                    </div>
                     <p x-show="sendErrors.phone" x-cloak class="mt-1 text-xs font-medium text-[var(--color-danger)]" x-text="sendErrors.phone?.[0]"></p>
                 </div>
                 <div class="flex gap-2">

@@ -15,7 +15,7 @@ class StickerMediaProcessor
      *
      * @return array{path: string, mime_type: string, file_size: int, sticker_type: string}
      */
-    public function storeImage(UploadedFile $image, bool $hasAudio): array
+    public function storeImage(UploadedFile $image, bool $hasAudio, string $aspectMode = 'square'): array
     {
         $disk = Storage::disk('public');
         $sourceMime = $image->getMimeType() ?: 'image/png';
@@ -23,7 +23,7 @@ class StickerMediaProcessor
         $stickerType = StickerMetadataValidator::detectStickerType($sourceMime, $hasAudio);
         $uuid = Str::uuid()->toString();
 
-        if (! app()->runningUnitTests() && $this->convertMediaToWebp($image, $uuid, $disk->path('stickers/images'), $isVideo)) {
+        if (! app()->runningUnitTests() && $this->convertMediaToWebp($image, $uuid, $disk->path('stickers/images'), $isVideo, $aspectMode)) {
             $relativePath = "stickers/images/{$uuid}.webp";
 
             return [
@@ -115,7 +115,7 @@ class StickerMediaProcessor
         }
     }
 
-    private function convertMediaToWebp(UploadedFile $media, string $uuid, string $targetDir, bool $isVideo): bool
+    private function convertMediaToWebp(UploadedFile $media, string $uuid, string $targetDir, bool $isVideo, string $aspectMode = 'square'): bool
     {
         if (! is_dir($targetDir)) {
             mkdir($targetDir, 0755, true);
@@ -127,9 +127,12 @@ class StickerMediaProcessor
         }
 
         $targetPath = $targetDir.DIRECTORY_SEPARATOR."{$uuid}.webp";
-        $filter = $isVideo
-            ? 'fps=12,scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000'
+        $scaleFilter = $aspectMode === 'original'
+            ? "scale='if(gt(iw,ih),min(512,iw),-2)':'if(gt(iw,ih),-2,min(512,ih))'"
             : 'scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000';
+        $filter = $isVideo
+            ? "fps=12,{$scaleFilter}"
+            : $scaleFilter;
 
         $args = ['ffmpeg', '-y', '-i', $sourcePath];
         if ($isVideo) {
