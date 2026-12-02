@@ -39,4 +39,8 @@ return [
         'url' => env('WHATSAPP_WORKER_URL', ''),
     ],
 
+    'firebase' => [
+        'project_id' => env('FIREBASE_PROJECT_ID', ''),
+    ],
+
 ];

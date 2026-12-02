@@ -35,6 +35,9 @@ Seluruh 6 syarat wajib praktikum terpenuhi:
 | --- | --- | --- | --- |
 | `POST` | `/api/register` | Publik | Mendaftarkan pengguna baru |
 | `POST` | `/api/login` | Publik | Login dan menerbitkan Bearer token sesuai `mode` |
+| `POST` | `/api/auth/firebase` | Publik | Verifikasi Firebase ID Token (Google, Email/Password, Phone SMS OTP) -> Sanctum Bearer Token |
+| `POST` | `/api/auth/otp/request` | Publik | Mengirim kode OTP 6 digit ke email (berlaku 5 menit) |
+| `POST` | `/api/auth/otp/verify` | Publik | Memverifikasi kode OTP 6 digit dan menerbitkan Sanctum Bearer Token |
 | `GET` | `/api/profile` | `auth:sanctum` | Mengambil data profil user dan daftar ability aktif |
 | `POST` | `/api/logout` | `auth:sanctum` | Mencabut token aktif dari database |
 | `GET` | `/api/stickers` | `auth:sanctum`, `abilities:stickers:read` | Daftar stiker (`?mine=1`, `?type=`, `?q=`) |
@@ -52,11 +55,11 @@ Dokumentasi OpenAPI interaktif tersedia pada route `/docs/api` melalui paket `de
 
 ### 3.1 Authentikasi
 
-Implementasi berada di `app/Http/Controllers/Api/AuthController.php`:
-- **Register (`POST /api/register`):** memvalidasi nama, email unik, dan password terkonfirmasi, lalu melakukan hashing dengan `Hash::make()` (HTTP `201 Created`).
-- **Login (`POST /api/login`):** memverifikasi kredensial lalu memetakan `mode` (`read`, `edit`, `delete`, `manage`) ke daftar Sanctum abilities lewat `TokenAbilityResolver::resolve()` dan menerbitkan Bearer token.
-- **Profile (`GET /api/profile`):** mengembalikan identitas pengguna terautentikasi dan abilities token aktif.
-- **Logout (`POST /api/logout`):** menghapus token aktif dengan `$request->user()->currentAccessToken()?->delete()`.
+Implementasi berada di `app/Http/Controllers/Api/AuthController.php`, `app/Services/FirebaseIdTokenVerifier.php`, dan `app/Support/OtpCodeGenerator.php`:
+- **Firebase Auth Bridge (`POST /api/auth/firebase`):** mendukung login **Google Sign-In**, **Email & Password Firebase**, dan **Phone SMS OTP Firebase** dari frontend SDK, lalu memverifikasi RS256 ID Token di server memakai public key X.509 Google (`firebase/php-jwt`), menyinkronkan `firebase_uid` & `auth_provider`, dan menerbitkan Sanctum Bearer token.
+- **Email OTP 6 Digit (`POST /api/auth/otp/request` & `/api/auth/otp/verify`):** menerbitkan kode 6 digit ter-hash HMAC-SHA256 pada tabel `email_otp_codes` (masa berlaku 5 menit, sekali pakai), lalu menerbitkan Sanctum Bearer token setelah terverifikasi.
+- **Register & Login Klasik (`POST /api/register` & `/api/login`):** tetap tersedia sebagai fallback API untuk pengujian langsung lewat Postman/OpenAPI.
+- **Profile (`GET /api/profile`) & Logout (`POST /api/logout`):** mengembalikan profil + abilities aktif, serta mencabut token Sanctum dan sesi Firebase.
 
 ### 3.2 Otorisasi
 
@@ -114,10 +117,10 @@ Menguji logika murni tanpa ketergantungan HTTP atau database:
 php artisan test --compact
 ```
 
-- **Total test:** 56 test
-- **Lulus:** 56 passed (0 failed)
-- **Total assertions:** 167 assertions
-- **Durasi:** ~1.42 detik
+- **Total test:** 64 test
+- **Lulus:** 64 passed (0 failed)
+- **Total assertions:** 217 assertions
+- **Durasi:** ~2.73 detik
 
 ### 4.2 Hasil Pengujian Antarmuka & Responsif (YUME STICKER)
 

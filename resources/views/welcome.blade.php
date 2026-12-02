@@ -91,29 +91,55 @@
                         <div>
                             <h2 class="yg-display text-xl font-bold">Sesi Autentikasi</h2>
                             <p class="mt-1 text-sm text-[var(--yg-muted)]">
-                                Masuk atau buat akun untuk menerbitkan Bearer token Sanctum sesuai mode izin stiker.
+                                Masuk dengan Google, Email &amp; Password Firebase, atau kode OTP 6 digit untuk menerbitkan Bearer token Sanctum.
                             </p>
 
-                            <div class="yg-well mt-5 grid grid-cols-2 gap-1.5 p-1.5" role="tablist" aria-label="Mode autentikasi">
+                            <!-- Google Sign-In (Firebase) -->
+                            <button
+                                type="button"
+                                @click="loginWithGoogle()"
+                                :disabled="authLoading || !firebaseReady"
+                                class="yg-key mt-4 w-full text-sm font-semibold"
+                            >
+                                <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47a5.54 5.54 0 0 1-2.4 3.63v3h3.88c2.27-2.09 3.54-5.17 3.54-8.87Z"/>
+                                    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.9l-3.88-3c-1.07.72-2.45 1.15-4.05 1.15-3.12 0-5.76-2.1-6.7-4.93H1.3v3.09A12 12 0 0 0 12 24Z"/>
+                                    <path fill="#FBBC05" d="M5.3 14.32a7.2 7.2 0 0 1 0-4.64V6.59H1.3a12 12 0 0 0 0 10.82l4-3.09Z"/>
+                                    <path fill="#EA4335" d="M12 4.75c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.3 6.59l4 3.09c.94-2.83 3.58-4.93 6.7-4.93Z"/>
+                                </svg>
+                                <span>Lanjutkan dengan Google</span>
+                            </button>
+
+                            <div class="yg-well mt-4 grid grid-cols-3 gap-1 p-1.5" role="tablist" aria-label="Metode autentikasi">
                                 <button
                                     type="button"
                                     role="tab"
                                     :aria-selected="authTab === 'login'"
-                                    @click="authTab = 'login'; authError = ''; authErrors = {};"
-                                    class="min-h-[44px] rounded-lg px-3 text-sm font-semibold transition"
+                                    @click="authTab = 'login'; authError = ''; authErrors = {}; authSuccess = '';"
+                                    class="min-h-[44px] rounded-lg px-2 text-xs font-semibold transition sm:text-sm"
                                     :class="authTab === 'login' ? 'bg-[var(--yg-surface)] text-[var(--yg-ink)] shadow-sm' : 'text-[var(--yg-muted)]'"
                                 >
-                                    Masuk
+                                    Email
+                                </button>
+                                <button
+                                    type="button"
+                                    role="tab"
+                                    :aria-selected="authTab === 'otp'"
+                                    @click="authTab = 'otp'; authError = ''; authErrors = {}; authSuccess = '';"
+                                    class="min-h-[44px] rounded-lg px-2 text-xs font-semibold transition sm:text-sm"
+                                    :class="authTab === 'otp' ? 'bg-[var(--yg-surface)] text-[var(--yg-ink)] shadow-sm' : 'text-[var(--yg-muted)]'"
+                                >
+                                    OTP
                                 </button>
                                 <button
                                     type="button"
                                     role="tab"
                                     :aria-selected="authTab === 'register'"
-                                    @click="authTab = 'register'; authError = ''; authErrors = {};"
-                                    class="min-h-[44px] rounded-lg px-3 text-sm font-semibold transition"
+                                    @click="authTab = 'register'; authError = ''; authErrors = {}; authSuccess = '';"
+                                    class="min-h-[44px] rounded-lg px-2 text-xs font-semibold transition sm:text-sm"
                                     :class="authTab === 'register' ? 'bg-[var(--yg-surface)] text-[var(--yg-ink)] shadow-sm' : 'text-[var(--yg-muted)]'"
                                 >
-                                    Daftar Akun
+                                    Daftar
                                 </button>
                             </div>
 
@@ -133,7 +159,31 @@
                                 x-text="authError"
                             ></div>
 
-                            <form x-show="authTab === 'login'" @submit.prevent="submitLogin()" class="mt-5 space-y-4" novalidate>
+                            <!-- Shared Token Ability Mode Picker -->
+                            <fieldset class="mt-4">
+                                <legend class="text-xs font-semibold text-[var(--yg-muted)]">Mode Ability Token Sanctum</legend>
+                                <div class="mt-1.5 grid grid-cols-2 gap-2">
+                                    <template x-for="opt in modeOptions" :key="opt.value">
+                                        <label
+                                            class="flex min-h-[44px] cursor-pointer flex-col justify-center rounded-xl border px-3 py-1.5 text-left transition"
+                                            :class="loginForm.mode === opt.value
+                                                ? 'border-[var(--yg-accent)] bg-[var(--yg-accent)] text-[var(--yg-accent-ink)]'
+                                                : 'border-[var(--yg-border)] bg-[var(--yg-well)] text-[var(--yg-ink)]'"
+                                        >
+                                            <input type="radio" name="login_mode" :value="opt.value" x-model="loginForm.mode" class="sr-only">
+                                            <span class="text-xs font-semibold sm:text-sm" x-text="opt.label"></span>
+                                            <span
+                                                class="yg-mono text-[11px]"
+                                                :class="loginForm.mode === opt.value ? 'opacity-90' : 'text-[var(--yg-muted)]'"
+                                                x-text="opt.abilities.length + ' ability'"
+                                            ></span>
+                                        </label>
+                                    </template>
+                                </div>
+                            </fieldset>
+
+                            <!-- Tab 1: Email & Password (Firebase + API fallback) -->
+                            <form x-show="authTab === 'login'" @submit.prevent="submitLogin()" class="mt-4 space-y-3.5" novalidate>
                                 <div>
                                     <label for="login-email" class="block text-sm font-medium">Email</label>
                                     <input
@@ -162,35 +212,110 @@
                                     <p x-show="authErrors.password" x-cloak class="mt-1 text-xs font-medium text-[var(--yg-err)]" x-text="authErrors.password?.[0]"></p>
                                 </div>
 
-                                <fieldset>
-                                    <legend class="text-sm font-medium">Mode Ability Token</legend>
-                                    <div class="mt-2 grid grid-cols-2 gap-2">
-                                        <template x-for="opt in modeOptions" :key="opt.value">
-                                            <label
-                                                class="flex min-h-[44px] cursor-pointer flex-col justify-center rounded-xl border px-3 py-2 text-left transition"
-                                                :class="loginForm.mode === opt.value
-                                                    ? 'border-[var(--yg-accent)] bg-[var(--yg-accent)] text-[var(--yg-accent-ink)]'
-                                                    : 'border-[var(--yg-border)] bg-[var(--yg-well)] text-[var(--yg-ink)]'"
-                                            >
-                                                <input type="radio" name="login_mode" :value="opt.value" x-model="loginForm.mode" class="sr-only">
-                                                <span class="text-sm font-semibold" x-text="opt.label"></span>
-                                                <span
-                                                    class="yg-mono mt-0.5 text-[11px]"
-                                                    :class="loginForm.mode === opt.value ? 'opacity-90' : 'text-[var(--yg-muted)]'"
-                                                    x-text="opt.abilities.length + ' ability'"
-                                                ></span>
-                                            </label>
-                                        </template>
-                                    </div>
-                                    <p class="mt-2 text-xs text-[var(--yg-muted)]" x-text="modeOptions.find(m => m.value === loginForm.mode)?.summary"></p>
-                                </fieldset>
-
                                 <button type="submit" :disabled="authLoading" class="yg-key yg-key-primary w-full">
-                                    <span x-text="authLoading ? 'Memverifikasi kredensial...' : 'Masuk ke YUME STICKER'"></span>
+                                    <span x-text="authLoading ? 'Memverifikasi...' : 'Masuk dengan Email'"></span>
                                 </button>
                             </form>
 
-                            <form x-show="authTab === 'register'" x-cloak @submit.prevent="submitRegister()" class="mt-5 space-y-4" novalidate>
+                            <!-- Tab 2: OTP (Email OTP 6-digit & Firebase Phone SMS OTP) -->
+                            <div x-show="authTab === 'otp'" x-cloak class="mt-4 space-y-4">
+                                <div class="yg-well grid grid-cols-2 gap-1 p-1">
+                                    <button
+                                        type="button"
+                                        @click="otpChannel = 'email'; authError = ''; authSuccess = '';"
+                                        class="min-h-[38px] rounded-lg px-2 text-xs font-semibold transition"
+                                        :class="otpChannel === 'email' ? 'bg-[var(--yg-surface)] text-[var(--yg-ink)] shadow-sm' : 'text-[var(--yg-muted)]'"
+                                    >
+                                        Email OTP (6 Digit)
+                                    </button>
+                                    <button
+                                        type="button"
+                                        @click="otpChannel = 'phone'; authError = ''; authSuccess = '';"
+                                        class="min-h-[38px] rounded-lg px-2 text-xs font-semibold transition"
+                                        :class="otpChannel === 'phone' ? 'bg-[var(--yg-surface)] text-[var(--yg-ink)] shadow-sm' : 'text-[var(--yg-muted)]'"
+                                    >
+                                        SMS HP (Firebase)
+                                    </button>
+                                </div>
+
+                                <!-- Email OTP -->
+                                <form x-show="otpChannel === 'email'" @submit.prevent="emailOtpForm.sent ? verifyEmailOtp() : requestEmailOtp()" class="space-y-3.5" novalidate>
+                                    <div>
+                                        <label for="otp-email" class="block text-sm font-medium">Email</label>
+                                        <input
+                                            id="otp-email"
+                                            type="email"
+                                            x-model="emailOtpForm.email"
+                                            placeholder="email@example.com"
+                                            class="yg-well mt-1.5 w-full min-h-[44px] px-3.5 py-2.5 text-sm"
+                                            required
+                                        >
+                                        <p x-show="authErrors.email" x-cloak class="mt-1 text-xs font-medium text-[var(--yg-err)]" x-text="authErrors.email?.[0]"></p>
+                                    </div>
+
+                                    <div x-show="emailOtpForm.sent" x-cloak class="space-y-3">
+                                        <div>
+                                            <label for="otp-code" class="block text-sm font-medium">Kode OTP 6 Digit</label>
+                                            <input
+                                                id="otp-code"
+                                                type="text"
+                                                inputmode="numeric"
+                                                maxlength="6"
+                                                x-model="emailOtpForm.code"
+                                                placeholder="123456"
+                                                class="yg-well yg-mono mt-1.5 w-full min-h-[44px] px-3.5 py-2.5 text-sm tracking-widest"
+                                                required
+                                            >
+                                            <p x-show="authErrors.code" x-cloak class="mt-1 text-xs font-medium text-[var(--yg-err)]" x-text="authErrors.code?.[0]"></p>
+                                        </div>
+                                        <button type="button" @click="requestEmailOtp()" class="text-xs font-medium text-[var(--yg-accent-text)] underline underline-offset-2">
+                                            Kirim ulang kode OTP
+                                        </button>
+                                    </div>
+
+                                    <button type="submit" :disabled="authLoading" class="yg-key yg-key-primary w-full">
+                                        <span x-text="authLoading ? 'Memproses...' : (emailOtpForm.sent ? 'Verifikasi OTP & Masuk' : 'Kirim Kode OTP ke Email')"></span>
+                                    </button>
+                                </form>
+
+                                <!-- Firebase Phone SMS OTP -->
+                                <form x-show="otpChannel === 'phone'" x-cloak @submit.prevent="phoneOtpForm.sent ? verifyPhoneOtp() : requestPhoneOtp()" class="space-y-3.5" novalidate>
+                                    <div>
+                                        <label for="otp-phone" class="block text-sm font-medium">Nomor HP (Format +62)</label>
+                                        <input
+                                            id="otp-phone"
+                                            type="tel"
+                                            x-model="phoneOtpForm.phone"
+                                            placeholder="+6281234567890"
+                                            class="yg-well mt-1.5 w-full min-h-[44px] px-3.5 py-2.5 text-sm"
+                                            required
+                                        >
+                                    </div>
+
+                                    <div x-show="phoneOtpForm.sent" x-cloak>
+                                        <label for="otp-sms-code" class="block text-sm font-medium">Kode OTP SMS (6 Digit)</label>
+                                        <input
+                                            id="otp-sms-code"
+                                            type="text"
+                                            inputmode="numeric"
+                                            maxlength="6"
+                                            x-model="phoneOtpForm.code"
+                                            placeholder="123456"
+                                            class="yg-well yg-mono mt-1.5 w-full min-h-[44px] px-3.5 py-2.5 text-sm tracking-widest"
+                                            required
+                                        >
+                                    </div>
+
+                                    <div id="firebase-recaptcha-container"></div>
+
+                                    <button type="submit" :disabled="authLoading || !firebaseReady" class="yg-key yg-key-primary w-full">
+                                        <span x-text="authLoading ? 'Memproses...' : (phoneOtpForm.sent ? 'Verifikasi SMS & Masuk' : 'Kirim OTP SMS Firebase')"></span>
+                                    </button>
+                                </form>
+                            </div>
+
+                            <!-- Tab 3: Register (Firebase Email/Password + API sync) -->
+                            <form x-show="authTab === 'register'" x-cloak @submit.prevent="submitRegister()" class="mt-4 space-y-3.5" novalidate>
                                 <div>
                                     <label for="reg-name" class="block text-sm font-medium">Nama Lengkap</label>
                                     <input
