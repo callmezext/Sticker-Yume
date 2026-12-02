@@ -61,6 +61,7 @@
         color: var(--color-ink);
         font-family: var(--font-sans);
         scroll-behavior: smooth;
+        scrollbar-gutter: stable;
         -webkit-font-smoothing: antialiased;
     }
 
@@ -241,12 +242,12 @@
 
 /* Liquid Glass Floating Pill Dock */
 .hs-dock {
-    background-color: rgba(16, 16, 22, 0.74);
-    backdrop-filter: blur(28px) saturate(160%);
-    -webkit-backdrop-filter: blur(28px) saturate(160%);
-    border: 1px solid rgba(255, 255, 255, 0.28);
+    background-color: var(--color-glass);
+    backdrop-filter: blur(26px) saturate(160%);
+    -webkit-backdrop-filter: blur(26px) saturate(160%);
+    border: 1px solid var(--color-line);
     border-radius: 22px;
-    box-shadow: 0 16px 44px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.36);
+    box-shadow: 0 16px 44px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.36);
 }
 
 /* Liquid Glass Modal Sheet */

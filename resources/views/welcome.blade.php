@@ -56,7 +56,7 @@
     </div>
 
     <!-- Centered Single-Column Container (max-w-lg = 512px) -->
-    <main id="main" class="mx-auto w-full max-w-lg px-4 pb-36 pt-5 sm:pt-10">
+    <main id="main" class="mx-auto min-h-[100dvh] w-full max-w-lg overflow-x-hidden px-4 pb-36 pt-5 sm:pt-10">
 
         <!-- VIEW 1: BIKIN STIKER -->
         <section
@@ -805,11 +805,8 @@
         </div>
     </main>
 
-    <!-- Bottom Gradient Scrim to Prevent Content Clash Behind Dock -->
-    <div class="pointer-events-none fixed inset-x-0 bottom-0 z-30 h-28 bg-gradient-to-t from-black/80 via-black/45 to-transparent" aria-hidden="true"></div>
-
     <!-- Floating Centered Bottom Pill Dock -->
-    <nav class="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-2 pb-[max(env(safe-area-inset-bottom),0.75rem)]" aria-label="Navigasi utama">
+    <nav class="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex transform-gpu justify-center px-2 pb-[max(env(safe-area-inset-bottom),0.75rem)]" aria-label="Navigasi utama">
         <div x-ref="dock" class="hs-dock relative pointer-events-auto flex max-w-full items-center gap-0.5 p-1">
             <div
                 aria-hidden="true"

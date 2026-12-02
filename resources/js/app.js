@@ -242,9 +242,6 @@ function yumeSticker() {
                     return;
                 }
                 localStorage.setItem(STORAGE_KEYS.activeTab, tab);
-                if (window.location.hash !== `#${tab}`) {
-                    history.replaceState(null, '', `#${tab}`);
-                }
                 this.$nextTick(() => this.updateDockPill());
             });
 
