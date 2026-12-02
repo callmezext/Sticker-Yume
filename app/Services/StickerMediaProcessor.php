@@ -181,6 +181,12 @@ class StickerMediaProcessor
             'libopus',
             '-b:a',
             '64k',
+            '-ac',
+            '1',
+            '-ar',
+            '48000',
+            '-avoid_negative_ts',
+            'make_zero',
             $targetPath,
         ]);
 

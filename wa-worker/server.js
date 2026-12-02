@@ -1,9 +1,14 @@
 import express from 'express';
 import pino from 'pino';
 import QRCode from 'qrcode';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const protobuf = require('protobufjs/minimal');
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SESSION_DIR = path.join(__dirname, 'session');
@@ -20,41 +25,50 @@ let connectionStatus = 'disconnected';
 let latestQrDataUrl = null;
 let connectedUser = null;
 let startingPromise = null;
+const pendingAudioStickers = new Map();
 
 function patchAudioStickerProto(proto) {
     if (protoPatched || !proto) {
         return;
     }
 
-    const origCtxEncode = proto.ContextInfo.encode;
-    proto.ContextInfo.encode = function encodeWithExperience(m, w) {
-        const writer = origCtxEncode.call(this, m, w);
-        if (m && Array.isArray(m.experienceIds) && m.experienceIds.length > 0) {
-            const inner = writer.uint32((82 << 3) | 2).fork();
-            for (const id of m.experienceIds) {
-                inner.uint32(id);
-            }
-            inner.ldelim();
-        }
-        return writer;
-    };
+    const origEncode = proto.Message.encode.bind(proto.Message);
+    proto.Message.encode = function encodeWithAudioSticker(message, writer) {
+        const sha = message?.stickerMessage?.fileSha256;
+        const key = sha ? Buffer.from(sha).toString('base64') : null;
 
-    const origStkEncode = proto.Message.StickerMessage.encode;
-    proto.Message.StickerMessage.encode = function encodeWithAudio(m, w) {
-        const writer = origStkEncode.call(this, m, w);
-        if (m && m.audioMessage != null) {
-            proto.Message.AudioMessage.encode(m.audioMessage, writer.uint32((26 << 3) | 2).fork()).ldelim();
-        }
-        return writer;
-    };
+        if (key && pendingAudioStickers.has(key)) {
+            const audioMsg = pendingAudioStickers.get(key);
+            const w = writer || protobuf.Writer.create();
 
-    const origMsgEncode = proto.Message.encode;
-    proto.Message.encode = function encodeWithAudioSticker(m, w) {
-        const writer = origMsgEncode.call(this, m, w);
-        if (m && m.audioStickerMessage != null) {
-            proto.Message.FutureProofMessage.encode(m.audioStickerMessage, writer.uint32((134 << 3) | 2).fork()).ldelim();
+            const stickerBuf = proto.Message.StickerMessage.encode(message.stickerMessage).finish();
+            const audioBuf = proto.Message.AudioMessage.encode(audioMsg).finish();
+
+            const stickerWithAudio = Buffer.concat([
+                stickerBuf,
+                protobuf.Writer.create().uint32((26 << 3) | 2).bytes(audioBuf).finish(),
+            ]);
+
+            const innerMessage = protobuf.Writer.create()
+                .uint32((26 << 3) | 2)
+                .bytes(stickerWithAudio)
+                .finish();
+
+            const futureProof = protobuf.Writer.create()
+                .uint32((1 << 3) | 2)
+                .bytes(innerMessage)
+                .finish();
+
+            w.uint32((134 << 3) | 2).bytes(futureProof);
+
+            const rest = { ...message };
+            delete rest.stickerMessage;
+            origEncode(rest, w);
+
+            return w;
         }
-        return writer;
+
+        return origEncode(message, writer);
     };
 
     protoPatched = true;
@@ -62,7 +76,7 @@ function patchAudioStickerProto(proto) {
 
 async function deliverStickerToJid(jid, { stickerBuffer, audioBuffer, stickerType, quotedMsg = null }) {
     if (audioBuffer && baileysMod?.prepareWAMessageMedia && baileysMod?.proto) {
-        const { prepareWAMessageMedia, generateMessageIDV2, proto } = baileysMod;
+        const { prepareWAMessageMedia, proto } = baileysMod;
         patchAudioStickerProto(proto);
 
         const [stickerMedia, audioMedia] = await Promise.all([
@@ -71,32 +85,38 @@ async function deliverStickerToJid(jid, { stickerBuffer, audioBuffer, stickerTyp
                 { upload: sock.waUploadToServer }
             ),
             prepareWAMessageMedia(
-                { audio: audioBuffer, mimetype: 'audio/ogg; codecs=opus' },
+                { audio: audioBuffer, mimetype: 'audio/ogg; codecs=opus', ptt: false },
                 { upload: sock.waUploadToServer }
             ),
         ]);
 
-        const stickerMsg = proto.Message.StickerMessage.fromObject({
-            ...stickerMedia.stickerMessage,
-            isAnimated: true,
-            stickerSentTs: Math.floor(Date.now() / 1000),
-        });
-        stickerMsg.contextInfo = proto.ContextInfo.fromObject({});
-        stickerMsg.contextInfo.experienceIds = [13007];
-        stickerMsg.audioMessage = audioMedia.audioMessage;
+        const isAnimated = stickerBuffer.includes(Buffer.from('ANIM')) || stickerType === 'animated';
+        stickerMedia.stickerMessage.width = 512;
+        stickerMedia.stickerMessage.height = 512;
+        stickerMedia.stickerMessage.isAnimated = isAnimated;
+        stickerMedia.stickerMessage.stickerSentTs = Date.now();
+        stickerMedia.stickerMessage.isAvatar = false;
+        stickerMedia.stickerMessage.isAiSticker = false;
+        stickerMedia.stickerMessage.isLottie = false;
 
-        const msg = proto.Message.fromObject({});
-        msg.audioStickerMessage = proto.Message.FutureProofMessage.fromObject({
-            message: proto.Message.fromObject({
-                stickerMessage: stickerMsg,
-            }),
-        });
+        audioMedia.audioMessage.ptt = false;
+        audioMedia.audioMessage.seconds = Math.max(1, Math.round(audioMedia.audioMessage.seconds || 1));
 
-        const messageId = typeof generateMessageIDV2 === 'function'
-            ? generateMessageIDV2(sock.user?.id)
-            : undefined;
+        const key = Buffer.from(stickerMedia.stickerMessage.fileSha256).toString('base64');
+        pendingAudioStickers.set(key, audioMedia.audioMessage);
 
-        await sock.relayMessage(jid, msg, { messageId });
+        const messageId = '3EB0' + crypto.randomBytes(9).toString('hex').toUpperCase();
+
+        try {
+            await sock.relayMessage(
+                jid,
+                { stickerMessage: stickerMedia.stickerMessage },
+                { messageId }
+            );
+        } finally {
+            pendingAudioStickers.delete(key);
+        }
+
         return 'audio_sticker';
     }
 
