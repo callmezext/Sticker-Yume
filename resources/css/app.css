@@ -1,0 +1,222 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+
+@theme {
+    --font-display: 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif;
+    --font-sans: 'Onest', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'Azeret Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+    color-scheme: light;
+    --yg-ground: #eceae4;
+    --yg-surface: #f4f2ed;
+    --yg-well: #e3e0d8;
+    --yg-ink: #1c1b18;
+    --yg-muted: #535048;
+    --yg-border: rgba(28, 27, 24, 0.12);
+    --yg-accent: #2b4c7e;
+    --yg-accent-hover: #1f3961;
+    --yg-accent-ink: #ffffff;
+    --yg-accent-text: #2b4c7e;
+    --yg-ok: #1b6b4a;
+    --yg-ok-bg: rgba(27, 107, 74, 0.11);
+    --yg-warn: #8a5300;
+    --yg-warn-bg: rgba(138, 83, 0, 0.11);
+    --yg-err: #a62626;
+    --yg-err-bg: rgba(166, 38, 38, 0.11);
+    --yg-light-edge: rgba(255, 255, 255, 0.85);
+    --yg-shadow: rgba(28, 27, 24, 0.13);
+    --yg-inset-dark: rgba(28, 27, 24, 0.14);
+    --yg-inset-light: rgba(255, 255, 255, 0.72);
+    --yg-glass-bg: rgba(244, 242, 237, 0.82);
+    --yg-glass-border: rgba(255, 255, 255, 0.65);
+}
+
+[data-theme='dark'] {
+    color-scheme: dark;
+    --yg-ground: #18191c;
+    --yg-surface: #202226;
+    --yg-well: #131417;
+    --yg-ink: #f1efea;
+    --yg-muted: #a6a39b;
+    --yg-border: rgba(241, 239, 234, 0.12);
+    --yg-accent: #2b4c7e;
+    --yg-accent-hover: #365f9c;
+    --yg-accent-ink: #ffffff;
+    --yg-accent-text: #7aa6e8;
+    --yg-ok: #5ad19e;
+    --yg-ok-bg: rgba(90, 209, 158, 0.14);
+    --yg-warn: #f0b354;
+    --yg-warn-bg: rgba(240, 179, 84, 0.14);
+    --yg-err: #f28b82;
+    --yg-err-bg: rgba(242, 139, 130, 0.14);
+    --yg-light-edge: rgba(255, 255, 255, 0.05);
+    --yg-shadow: rgba(0, 0, 0, 0.52);
+    --yg-inset-dark: rgba(0, 0, 0, 0.55);
+    --yg-inset-light: rgba(255, 255, 255, 0.04);
+    --yg-glass-bg: rgba(32, 34, 38, 0.84);
+    --yg-glass-border: rgba(241, 239, 234, 0.14);
+}
+
+@layer base {
+    html {
+        background-color: var(--yg-ground);
+        color: var(--yg-ink);
+        font-family: var(--font-sans);
+        scroll-behavior: smooth;
+        -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+        background-color: var(--yg-ground);
+        color: var(--yg-ink);
+        min-height: 100dvh;
+        overflow-x: clip;
+    }
+
+    ::selection {
+        background-color: var(--yg-accent);
+        color: var(--yg-accent-ink);
+    }
+
+    input,
+    textarea,
+    select {
+        caret-color: var(--yg-accent-text);
+    }
+
+    :focus-visible {
+        outline: 2px solid var(--yg-accent-text);
+        outline-offset: 2px;
+    }
+}
+
+/* Tactile solid matte surface (Neumorphic elevation) */
+.yg-plate {
+    background-color: var(--yg-surface);
+    border-radius: 16px;
+    box-shadow:
+        -4px -4px 10px var(--yg-light-edge),
+        6px 6px 16px var(--yg-shadow);
+}
+
+/* Recessed tactile well for inputs and code readouts */
+.yg-well {
+    background-color: var(--yg-well);
+    border-radius: 12px;
+    border: 1px solid var(--yg-border);
+    box-shadow:
+        inset 2px 2px 6px var(--yg-inset-dark),
+        inset -2px -2px 5px var(--yg-inset-light);
+    color: var(--yg-ink);
+}
+
+/* Tactile pressable key */
+.yg-key {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0.55rem 1rem;
+    border-radius: 12px;
+    background-color: var(--yg-surface);
+    color: var(--yg-ink);
+    border: 1px solid var(--yg-border);
+    font-weight: 500;
+    font-size: 0.9375rem;
+    box-shadow:
+        -2px -2px 6px var(--yg-light-edge),
+        3px 3px 8px var(--yg-shadow);
+    transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 120ms ease, background-color 120ms ease;
+    cursor: pointer;
+}
+
+.yg-key:hover:not(:disabled) {
+    transform: translateY(-1px);
+}
+
+.yg-key:active:not(:disabled) {
+    transform: translateY(1px);
+    box-shadow:
+        inset 2px 2px 5px var(--yg-inset-dark),
+        inset -1px -1px 4px var(--yg-inset-light);
+}
+
+.yg-key:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.yg-key-primary {
+    background-color: var(--yg-accent);
+    color: var(--yg-accent-ink);
+    border-color: transparent;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.22),
+        0 4px 12px var(--yg-shadow);
+}
+
+.yg-key-primary:hover:not(:disabled) {
+    background-color: var(--yg-accent-hover);
+}
+
+.yg-key-danger {
+    background-color: var(--yg-err);
+    color: #ffffff;
+    border-color: transparent;
+}
+
+/* Glassmorphism element #1: Sticky floating topbar (R-10 dose cap) */
+.yg-glass-bar {
+    background-color: var(--yg-glass-bg);
+    backdrop-filter: blur(14px) saturate(1.15);
+    -webkit-backdrop-filter: blur(14px) saturate(1.15);
+    border-bottom: 1px solid var(--yg-border);
+}
+
+/* Glassmorphism element #2: Modal dialog sheet (R-10 dose cap) */
+.yg-glass-sheet {
+    background-color: var(--yg-glass-bg);
+    backdrop-filter: blur(18px) saturate(1.15);
+    -webkit-backdrop-filter: blur(18px) saturate(1.15);
+    border: 1px solid var(--yg-glass-border);
+    border-radius: 16px;
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28);
+}
+
+.yg-tabular {
+    font-variant-numeric: tabular-nums;
+}
+
+.yg-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.025em;
+}
+
+.yg-mono {
+    font-family: var(--font-mono);
+}
+
+/* Custom subtle scrollbar */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--yg-border);
+    border-radius: 999px;
+}
+
+[x-cloak] {
+    display: none !important;
+}
