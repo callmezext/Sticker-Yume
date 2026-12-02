@@ -133,6 +133,8 @@ function yumeSticker() {
         detailLoading: false,
         detailError: '',
         detailSticker: null,
+        playingStickerId: null,
+        activeAudioEl: null,
 
         sendOpen: false,
         sendTarget: null,
@@ -960,21 +962,49 @@ function yumeSticker() {
             await this.fetchStickers();
         },
 
+        toggleStickerAudio(sticker) {
+            if (!sticker?.audio_url) {
+                return;
+            }
+            if (this.playingStickerId === sticker.id && this.activeAudioEl) {
+                this.activeAudioEl.pause();
+                this.activeAudioEl.currentTime = 0;
+                this.playingStickerId = null;
+                return;
+            }
+            if (this.activeAudioEl) {
+                this.activeAudioEl.pause();
+                this.activeAudioEl.currentTime = 0;
+            }
+            const audio = new Audio(sticker.audio_url);
+            this.activeAudioEl = audio;
+            this.playingStickerId = sticker.id;
+            const clear = () => {
+                if (this.playingStickerId === sticker.id) {
+                    this.playingStickerId = null;
+                }
+            };
+            audio.addEventListener('ended', clear);
+            audio.addEventListener('error', clear);
+            audio.play().catch(clear);
+        },
+
         async inspectSticker(sticker) {
             this.detailOpen = true;
-            this.detailLoading = true;
+            this.detailLoading = false;
             this.detailError = '';
-            this.detailSticker = null;
+            this.detailSticker = sticker;
 
             const res = await this.apiRequest('GET', `/api/stickers/${sticker.id}`);
-            this.detailLoading = false;
 
             if (!res.ok) {
-                this.detailError = res.data?.message || 'Gagal mengambil detail stiker.';
+                if (!this.detailSticker) {
+                    this.detailError = res.data?.message || 'Gagal mengambil detail stiker.';
+                }
                 return;
             }
 
-            this.detailSticker = res.data?.data || null;
+            this.detailSticker = res.data?.data || this.detailSticker;
         },
 
         openSendModal(sticker) {

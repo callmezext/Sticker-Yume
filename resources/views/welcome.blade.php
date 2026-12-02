@@ -322,44 +322,46 @@
                 </div>
             </div>
 
-            <div x-show="token && !stickersLoading && !stickersError && stickers.length > 0" x-cloak class="space-y-3">
+            <div x-show="token && !stickersLoading && !stickersError && stickers.length > 0" x-cloak class="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
                 <template x-for="sticker in stickers" :key="sticker.id">
-                    <article class="hs-card p-4">
-                        <div class="flex items-start gap-3.5">
-                            <div class="flex h-20 w-20 shrink-0 items-center justify-center rounded-lg border border-[var(--color-line)] bg-[var(--color-bg)] p-1.5">
-                                <img :src="sticker.image_url" :alt="sticker.title" class="h-full w-full object-contain" loading="lazy">
-                            </div>
-                            <div class="min-w-0 flex-1">
-                                <div class="flex flex-wrap items-center gap-1.5">
-                                    <span class="yg-mono rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase"
-                                        :style="sticker.sticker_type === 'audio'
-                                            ? 'background-color: var(--color-ok-bg); color: var(--color-ok-text);'
-                                            : 'background-color: var(--color-surface2); color: var(--color-muted);'"
-                                        x-text="sticker.sticker_type"
-                                    ></span>
-                                    <span x-show="!sticker.is_public" class="rounded px-1.5 py-0.5 text-[10px] font-semibold" style="background-color: var(--color-warn-bg); color: var(--color-warn-text);">Privat</span>
-                                </div>
-                                <h3 class="mt-1 truncate text-base font-semibold" x-text="sticker.title"></h3>
-                                <p class="truncate text-xs text-[var(--color-muted)]">Pack: <span class="text-[var(--color-ink)]" x-text="sticker.pack_name"></span></p>
-                                <p class="mt-0.5 text-[11px] text-[var(--color-muted)] yg-tabular">
-                                    <span x-text="sticker.author_name"></span> / <span x-text="formatBytes(sticker.file_size)"></span>
-                                    <span x-show="sticker.share_code" class="yg-mono ml-1 text-[var(--color-ink)]" x-text="'/ ' + sticker.share_code"></span>
-                                </p>
-                            </div>
+                    <article
+                        @click="inspectSticker(sticker)"
+                        @keydown.enter.prevent="inspectSticker(sticker)"
+                        tabindex="0"
+                        role="button"
+                        :aria-label="'Lihat dan ambil stiker ' + sticker.title"
+                        class="hs-card group relative flex cursor-pointer flex-col items-center p-2 transition hover:border-[var(--color-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
+                    >
+                        <div class="relative flex aspect-square w-full items-center justify-center rounded-lg bg-[var(--color-bg)] p-1.5">
+                            <img :src="sticker.image_url" :alt="sticker.title" class="h-full w-full object-contain" loading="lazy">
+
+                            <span
+                                x-show="!sticker.is_public"
+                                class="absolute left-1.5 top-1.5 rounded px-1.5 py-0.5 text-[9px] font-semibold"
+                                style="background-color: var(--color-warn-bg); color: var(--color-warn-text);"
+                            >Privat</span>
+
+                            <button
+                                x-show="sticker.audio_url"
+                                type="button"
+                                @click.stop="toggleStickerAudio(sticker)"
+                                :aria-label="playingStickerId === sticker.id ? 'Hentikan suara ' + sticker.title : 'Putar suara ' + sticker.title"
+                                class="absolute bottom-1.5 right-1.5 flex h-8 w-8 items-center justify-center rounded-full border shadow-sm transition"
+                                :class="playingStickerId === sticker.id
+                                    ? 'border-[var(--color-accent)] bg-[var(--color-accent)] text-[var(--color-on-accent)]'
+                                    : 'border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-ink)] hover:border-[var(--color-accent)]'"
+                            >
+                                <svg x-show="playingStickerId !== sticker.id" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                    <path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l11-6.86a1 1 0 0 0 0-1.7l-11-6.86A1 1 0 0 0 8 5.14Z"/>
+                                </svg>
+                                <svg x-show="playingStickerId === sticker.id" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                    <rect x="6" y="5" width="4" height="14" rx="1"/>
+                                    <rect x="14" y="5" width="4" height="14" rx="1"/>
+                                </svg>
+                            </button>
                         </div>
 
-                        <div x-show="sticker.audio_url" class="mt-3">
-                            <audio :src="sticker.audio_url" controls preload="none" class="h-9 w-full"></audio>
-                        </div>
-
-                        <div class="mt-3 grid grid-cols-3 gap-1.5 border-t border-[var(--color-line)] pt-3 sm:grid-cols-6">
-                            <a :href="sticker.image_url" :download="sticker.title + '.webp'" class="hs-btn min-h-[38px] px-1 text-[11px]">Unduh</a>
-                            <a x-show="sticker.wa_claim_url" :href="sticker.wa_claim_url" target="_blank" rel="noopener noreferrer" class="hs-btn min-h-[38px] px-1 text-[11px] text-[var(--color-ok-text)]">Ambil WA</a>
-                            <button type="button" @click="inspectSticker(sticker)" class="hs-btn min-h-[38px] px-1 text-[11px]">Detail</button>
-                            <button type="button" @click="openSendModal(sticker)" class="hs-btn min-h-[38px] px-1 text-[11px]">Kirim</button>
-                            <button type="button" @click="openEditModal(sticker)" class="hs-btn min-h-[38px] px-1 text-[11px]">Ubah</button>
-                            <button type="button" @click="openDeleteModal(sticker)" class="hs-btn min-h-[38px] px-1 text-[11px] text-[var(--color-danger)]">Hapus</button>
-                        </div>
+                        <p class="mt-1.5 w-full truncate text-center text-[11px] font-medium text-[var(--color-ink)]" x-text="sticker.title"></p>
                     </article>
                 </template>
             </div>
@@ -784,14 +786,27 @@
                         <img :src="detailSticker.image_url" :alt="detailSticker.title" class="h-44 w-44 object-contain">
                     </div>
                     <div>
-                        <h3 class="text-lg font-bold" x-text="detailSticker.title"></h3>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="yg-mono rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase"
+                                :style="detailSticker.sticker_type === 'audio'
+                                    ? 'background-color: var(--color-ok-bg); color: var(--color-ok-text);'
+                                    : 'background-color: var(--color-surface2); color: var(--color-muted);'"
+                                x-text="detailSticker.sticker_type"
+                            ></span>
+                            <span x-show="detailSticker.share_code" class="yg-mono rounded bg-[var(--color-bg)] px-1.5 py-0.5 text-[10px] text-[var(--color-ink)]" x-text="detailSticker.share_code"></span>
+                        </div>
+                        <h3 class="mt-1.5 text-lg font-bold" x-text="detailSticker.title"></h3>
                         <p class="text-xs text-[var(--color-muted)]">Pack <span class="text-[var(--color-ink)]" x-text="detailSticker.pack_name"></span> oleh <span class="text-[var(--color-ink)]" x-text="detailSticker.author_name"></span></p>
                         <p class="yg-mono mt-1 text-[11px] text-[var(--color-muted)] yg-tabular">ID #<span x-text="detailSticker.id"></span> / <span x-text="detailSticker.mime_type"></span> / <span x-text="formatBytes(detailSticker.file_size)"></span></p>
                     </div>
                     <div x-show="detailSticker.audio_url"><audio :src="detailSticker.audio_url" controls class="w-full"></audio></div>
-                    <div class="grid grid-cols-3 gap-2 pt-1">
-                        <a :href="detailSticker.image_url" :download="detailSticker.title + '.webp'" class="hs-btn hs-btn-primary text-xs">Unduh</a>
-                        <button type="button" @click="openEditModal(detailSticker)" class="hs-btn text-xs">Ubah</button>
+                    <div class="grid grid-cols-2 gap-2 pt-1 sm:grid-cols-3">
+                        <a x-show="detailSticker.wa_claim_url" :href="detailSticker.wa_claim_url" target="_blank" rel="noopener noreferrer" class="hs-btn hs-btn-primary text-xs">Ambil di WA</a>
+                        <button type="button" @click="openSendModal(detailSticker)" class="hs-btn text-xs">Kirim WA</button>
+                        <a :href="detailSticker.image_url" :download="detailSticker.title + '.webp'" class="hs-btn text-xs">Unduh .webp</a>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 border-t border-[var(--color-line)] pt-2">
+                        <button type="button" @click="openEditModal(detailSticker)" class="hs-btn text-xs">Ubah Metadata</button>
                         <button type="button" @click="openDeleteModal(detailSticker)" class="hs-btn text-xs text-[var(--color-danger)]">Hapus</button>
                     </div>
                 </div>
