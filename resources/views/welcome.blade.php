@@ -256,8 +256,8 @@
         <!-- VIEW 2: GALERI -->
         <section x-show="activeTab === 'gallery'" x-cloak class="space-y-5">
             <div>
-                <h1 class="yg-display text-[min(1.75rem,7.2vw)] font-semibold leading-snug tracking-tight">Galeri stiker</h1>
-                <p class="mt-1.5 text-sm text-[var(--color-muted)]">Putar audio, unduh .webp, ubah metadata, atau kirim ke WhatsApp.</p>
+                <h1 class="yg-display text-[min(1.75rem,7.2vw)] font-semibold leading-snug tracking-tight" x-text="t('gallery_title')">Galeri stiker</h1>
+                <p class="mt-1.5 text-sm text-[var(--color-muted)]" x-text="t('gallery_sub')">Putar audio, unduh .webp, ubah metadata, atau kirim ke WhatsApp.</p>
             </div>
 
             <div x-show="token" class="hs-card p-4 space-y-3">
@@ -372,8 +372,8 @@
         <!-- VIEW 3: AKUN (Simplified Auth + User Dashboard) -->
         <section x-show="activeTab === 'account'" x-cloak class="space-y-5">
             <div>
-                <h1 class="yg-display text-[min(1.75rem,7.2vw)] font-semibold leading-snug tracking-tight" x-text="token ? 'Akun Anda' : 'Masuk ke YUME STICKER'"></h1>
-                <p class="mt-1.5 text-sm text-[var(--color-muted)]" x-text="token ? 'Informasi akun dan sesi login aktif.' : 'Pilih metode masuk yang paling cepat untuk Anda.'"></p>
+                <h1 class="yg-display text-[min(1.75rem,7.2vw)] font-semibold leading-snug tracking-tight" x-text="token ? t('account_title') : t('account_login_title')"></h1>
+                <p class="mt-1.5 text-sm text-[var(--color-muted)]" x-text="token ? t('account_sub') : t('account_login_sub')"></p>
             </div>
 
             <div class="hs-card p-5">
@@ -553,6 +553,49 @@
                     </div>
                 </template>
             </div>
+
+            <!-- Language Setting -->
+            <div class="hs-card p-5 space-y-3">
+                <div>
+                    <h2 class="text-sm font-semibold" x-text="t('lang_title')">Pengaturan Bahasa</h2>
+                    <p class="mt-0.5 text-xs text-[var(--color-muted)]" x-text="t('lang_sub')">Pilih bahasa tampilan aplikasi.</p>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <button
+                        type="button"
+                        @click="setLang('id')"
+                        class="min-h-[42px] rounded-lg border text-xs font-semibold transition"
+                        :class="lang === 'id' ? 'border-[var(--color-accent)] bg-[var(--color-accent)] text-[var(--color-on-accent)]' : 'border-[var(--color-line)] bg-[var(--color-bg)] text-[var(--color-muted)]'"
+                    >
+                        Indonesia (ID)
+                    </button>
+                    <button
+                        type="button"
+                        @click="setLang('en')"
+                        class="min-h-[42px] rounded-lg border text-xs font-semibold transition"
+                        :class="lang === 'en' ? 'border-[var(--color-accent)] bg-[var(--color-accent)] text-[var(--color-on-accent)]' : 'border-[var(--color-line)] bg-[var(--color-bg)] text-[var(--color-muted)]'"
+                    >
+                        English (EN)
+                    </button>
+                </div>
+            </div>
+
+            <!-- Saweria Donation Menu -->
+            <div class="hs-card p-5 space-y-3">
+                <div>
+                    <h2 class="text-sm font-semibold" x-text="t('donate_title')">Dukung Developer (Saweria)</h2>
+                    <p class="mt-1 text-xs text-[var(--color-muted)]" x-text="t('donate_sub')">Suka dengan YUME STICKER? Dukung biaya server &amp; pengembangan bot lewat Saweria.</p>
+                </div>
+                <a
+                    href="{{ config('services.saweria.url') }}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="hs-btn hs-btn-primary w-full text-xs"
+                    x-text="t('donate_btn')"
+                >
+                    Donasi via Saweria
+                </a>
+            </div>
         </section>
 
         <!-- VIEW 4: ADMIN BOT DASHBOARD (role === 'admin', gunturafandy5@gmail.com) -->
@@ -672,7 +715,7 @@
                 <span class="wave wave-mini flex h-[14px] items-end" aria-hidden="true">
                     <i style="height:10px"></i><i style="height:5px"></i><i style="height:12px"></i><i style="height:6px"></i><i style="height:9px"></i>
                 </span>
-                <span>Bikin</span>
+                <span x-text="t('nav_studio')">Bikin</span>
             </button>
 
             <button
@@ -686,7 +729,7 @@
                     <circle cx="9" cy="9" r="2"></circle>
                     <path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"></path>
                 </svg>
-                <span>Galeri</span>
+                <span x-text="t('nav_gallery')">Galeri</span>
             </button>
 
             <button
@@ -699,7 +742,7 @@
                     <circle cx="12" cy="8" r="4"></circle>
                     <path d="M20 21a8 8 0 1 0-16 0"></path>
                 </svg>
-                <span x-text="token ? 'Akun' : 'Masuk'"></span>
+                <span x-text="token ? t('nav_account') : t('nav_login')"></span>
             </button>
 
             <button
@@ -715,7 +758,7 @@
                     <path d="M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"></path>
                     <path d="M12 2v2m0 16v2m8-10h2M2 12h2"></path>
                 </svg>
-                <span>Admin</span>
+                <span x-text="t('nav_admin')">Admin</span>
             </button>
 
             <button

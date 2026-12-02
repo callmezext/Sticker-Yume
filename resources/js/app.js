@@ -12,6 +12,7 @@ import {
 
 const STORAGE_KEYS = {
     theme: 'yume_sticker_theme',
+    lang: 'yume_sticker_lang',
     token: 'yume_sticker_token',
     mode: 'yume_sticker_mode',
     user: 'yume_sticker_user',
@@ -19,9 +20,53 @@ const STORAGE_KEYS = {
     activeTab: 'yume_sticker_active_tab',
 };
 
+const I18N = {
+    id: {
+        nav_studio: 'Bikin',
+        nav_gallery: 'Galeri',
+        nav_account: 'Akun',
+        nav_login: 'Masuk',
+        nav_admin: 'Admin',
+        studio_title: 'Buat stiker WhatsApp',
+        studio_sub: 'Ubah gambar, GIF, atau video pendek 5 detik menjadi stiker 512x512 WebP atau stiker bersuara.',
+        gallery_title: 'Galeri stiker',
+        gallery_sub: 'Putar audio, unduh .webp, ubah metadata, atau kirim ke WhatsApp.',
+        account_title: 'Akun Anda',
+        account_login_title: 'Masuk ke YUME STICKER',
+        account_sub: 'Informasi akun, pengaturan bahasa, dan sesi login aktif.',
+        account_login_sub: 'Pilih metode masuk yang paling cepat untuk Anda.',
+        lang_title: 'Pengaturan Bahasa',
+        lang_sub: 'Pilih bahasa tampilan aplikasi.',
+        donate_title: 'Dukung Developer (Saweria)',
+        donate_sub: 'Suka dengan YUME STICKER? Dukung biaya server & pengembangan bot lewat Saweria.',
+        donate_btn: 'Donasi via Saweria',
+    },
+    en: {
+        nav_studio: 'Create',
+        nav_gallery: 'Gallery',
+        nav_account: 'Account',
+        nav_login: 'Sign in',
+        nav_admin: 'Admin',
+        studio_title: 'Create WhatsApp sticker',
+        studio_sub: 'Convert images, GIFs, or 5-second clips into 512x512 WebP or sound stickers.',
+        gallery_title: 'Sticker gallery',
+        gallery_sub: 'Preview audio, download .webp, edit metadata, or send to WhatsApp.',
+        account_title: 'Your Account',
+        account_login_title: 'Sign in to YUME STICKER',
+        account_sub: 'Account details, language settings, and active session.',
+        account_login_sub: 'Choose the fastest sign-in method for you.',
+        lang_title: 'Language Settings',
+        lang_sub: 'Choose your preferred interface language.',
+        donate_title: 'Support Developer (Saweria)',
+        donate_sub: 'Enjoying YUME STICKER? Support server & WhatsApp bot hosting via Saweria.',
+        donate_btn: 'Donate via Saweria',
+    },
+};
+
 function yumeSticker() {
     return {
         theme: 'light',
+        lang: 'id',
         activeTab: 'studio',
         authTab: 'login',
         otpChannel: 'email',
@@ -162,6 +207,11 @@ function yumeSticker() {
             }
             this.applyTheme();
 
+            const savedLang = localStorage.getItem(STORAGE_KEYS.lang);
+            if (savedLang === 'id' || savedLang === 'en') {
+                this.lang = savedLang;
+            }
+
             this.token = localStorage.getItem(STORAGE_KEYS.token) || '';
             this.mode = localStorage.getItem(STORAGE_KEYS.mode) || 'manage';
 
@@ -211,6 +261,18 @@ function yumeSticker() {
             this.theme = this.theme === 'dark' ? 'light' : 'dark';
             localStorage.setItem(STORAGE_KEYS.theme, this.theme);
             this.applyTheme();
+        },
+
+        setLang(code) {
+            if (code !== 'id' && code !== 'en') {
+                return;
+            }
+            this.lang = code;
+            localStorage.setItem(STORAGE_KEYS.lang, code);
+        },
+
+        t(key) {
+            return I18N[this.lang]?.[key] || I18N.id[key] || key;
         },
 
         initials(name) {

@@ -43,4 +43,8 @@ return [
         'project_id' => env('FIREBASE_PROJECT_ID', ''),
     ],
 
+    'saweria' => [
+        'url' => env('SAWERIA_URL', 'https://saweria.co/yume'),
+    ],
+
 ];
