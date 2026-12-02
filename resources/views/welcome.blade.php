@@ -61,9 +61,7 @@
         <!-- VIEW 1: BIKIN STIKER -->
         <section
             x-show="activeTab === 'studio'"
-            x-transition:enter="transition ease-out duration-300"
-            :x-transition:enter-start="slideDir === 'next' ? 'opacity-0 translate-x-6' : 'opacity-0 -translate-x-6'"
-            x-transition:enter-end="opacity-100 translate-x-0"
+            :class="activeTab === 'studio' ? (slideDir === 'next' ? 'yg-tab-enter-next' : 'yg-tab-enter-prev') : ''"
         >
             <div class="mt-1">
                 <div class="flex items-center justify-between gap-3">
@@ -328,9 +326,7 @@
         <section
             x-show="activeTab === 'gallery'"
             x-cloak
-            x-transition:enter="transition ease-out duration-300"
-            :x-transition:enter-start="slideDir === 'next' ? 'opacity-0 translate-x-6' : 'opacity-0 -translate-x-6'"
-            x-transition:enter-end="opacity-100 translate-x-0"
+            :class="activeTab === 'gallery' ? (slideDir === 'next' ? 'yg-tab-enter-next' : 'yg-tab-enter-prev') : ''"
             class="space-y-5"
         >
             <div>
@@ -451,9 +447,7 @@
         <section
             x-show="activeTab === 'account'"
             x-cloak
-            x-transition:enter="transition ease-out duration-300"
-            :x-transition:enter-start="slideDir === 'next' ? 'opacity-0 translate-x-6' : 'opacity-0 -translate-x-6'"
-            x-transition:enter-end="opacity-100 translate-x-0"
+            :class="activeTab === 'account' ? (slideDir === 'next' ? 'yg-tab-enter-next' : 'yg-tab-enter-prev') : ''"
             class="space-y-5"
         >
             <div>
@@ -691,9 +685,7 @@
         <section
             x-show="activeTab === 'donate'"
             x-cloak
-            x-transition:enter="transition ease-out duration-300"
-            :x-transition:enter-start="slideDir === 'next' ? 'opacity-0 translate-x-6' : 'opacity-0 -translate-x-6'"
-            x-transition:enter-end="opacity-100 translate-x-0"
+            :class="activeTab === 'donate' ? (slideDir === 'next' ? 'yg-tab-enter-next' : 'yg-tab-enter-prev') : ''"
             class="space-y-5"
         >
             <div>
@@ -732,9 +724,7 @@
         <section
             x-show="activeTab === 'admin' && isAdmin()"
             x-cloak
-            x-transition:enter="transition ease-out duration-300"
-            :x-transition:enter-start="slideDir === 'next' ? 'opacity-0 translate-x-6' : 'opacity-0 -translate-x-6'"
-            x-transition:enter-end="opacity-100 translate-x-0"
+            :class="activeTab === 'admin' ? (slideDir === 'next' ? 'yg-tab-enter-next' : 'yg-tab-enter-prev') : ''"
             class="space-y-5"
         >
             <div>
