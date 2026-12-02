@@ -71,6 +71,7 @@ function yumeSticker() {
         lang: 'id',
         activeTab: 'studio',
         slideDir: 'next',
+        dockPillStyle: 'width: 0px; transform: translate3d(0px, 0, 0); opacity: 0;',
         authTab: 'login',
         showLoginOtp: false,
         otpChannel: 'email',
@@ -244,7 +245,13 @@ function yumeSticker() {
                 if (window.location.hash !== `#${tab}`) {
                     history.replaceState(null, '', `#${tab}`);
                 }
+                this.$nextTick(() => this.updateDockPill());
             });
+
+            this.$watch('token', () => this.$nextTick(() => this.updateDockPill()));
+            this.$watch('lang', () => this.$nextTick(() => this.updateDockPill()));
+            window.addEventListener('resize', () => this.updateDockPill());
+            this.$nextTick(() => this.updateDockPill());
 
             if (this.token) {
                 this.refreshProfileAndStickers();
@@ -264,9 +271,22 @@ function yumeSticker() {
             const toIdx = order.indexOf(nextTab);
             this.slideDir = toIdx >= fromIdx ? 'next' : 'prev';
             this.activeTab = nextTab;
+            this.$nextTick(() => this.updateDockPill());
             if (nextTab === 'admin') {
                 this.fetchAdminBot();
             }
+        },
+
+        updateDockPill() {
+            const dock = this.$refs?.dock;
+            if (!dock) {
+                return;
+            }
+            const btn = dock.querySelector(`[data-tab="${this.activeTab}"]`);
+            if (!btn) {
+                return;
+            }
+            this.dockPillStyle = `width: ${btn.offsetWidth}px; transform: translate3d(${btn.offsetLeft}px, 0, 0); opacity: 1;`;
         },
 
         applyTheme() {
