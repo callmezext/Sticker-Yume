@@ -9,7 +9,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body x-data="yumeSticker()" @keydown.escape.window="closeAllModals()">
-    <!-- Fullscreen Video Background + Neutral Scrim -->
+    <!-- Fullscreen Video Background (Landscape on desktop, Portrait on mobile) + Neutral Scrim -->
     <div class="pointer-events-none fixed inset-0 -z-20 overflow-hidden bg-black" aria-hidden="true">
         <video
             src="/media/bg.mp4"
@@ -18,7 +18,16 @@
             loop
             playsinline
             preload="auto"
-            class="h-full w-full object-cover"
+            class="hidden h-full w-full object-cover landscape:block"
+        ></video>
+        <video
+            src="/media/bg-portrait.mp4"
+            autoplay
+            muted
+            loop
+            playsinline
+            preload="auto"
+            class="block h-full w-full object-cover landscape:hidden"
         ></video>
     </div>
     <div class="yg-video-scrim pointer-events-none fixed inset-0 -z-10" aria-hidden="true"></div>
