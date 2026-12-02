@@ -48,7 +48,7 @@ const MODE_OPTIONS = [
 function yumeSticker() {
     return {
         theme: 'light',
-        mobileTab: 'studio',
+        activeTab: 'studio',
         authTab: 'login',
         otpChannel: 'email',
         firebaseReady: isFirebaseConfigured(),
@@ -277,7 +277,7 @@ function yumeSticker() {
             this.persistSession();
 
             this.loginForm.password = '';
-            this.mobileTab = 'studio';
+            this.activeTab = 'studio';
             this.notify(`Masuk berhasil (${this.user?.auth_provider || 'local'}, mode ${this.mode}).`, 'ok');
             await this.fetchStickers();
         },
@@ -608,25 +608,11 @@ function yumeSticker() {
 
         openCreateModal() {
             if (!this.token) {
-                this.mobileTab = 'session';
+                this.activeTab = 'account';
                 this.notify('Masuk terlebih dahulu untuk membuat stiker.', 'warn');
                 return;
             }
-            this.createForm = {
-                title: '',
-                pack_name: 'Yume Pack',
-                author_name: this.user?.name || '',
-                emojis: '',
-                is_public: true,
-                audio_duration_ms: null,
-            };
-            this.imageFile = null;
-            this.imagePreviewUrl = '';
-            this.audioFile = null;
-            this.audioPreviewUrl = '';
-            this.createError = '';
-            this.createErrors = {};
-            this.createOpen = true;
+            this.activeTab = 'studio';
         },
 
         onImagePicked(event) {
@@ -697,7 +683,20 @@ function yumeSticker() {
             }
 
             this.createOpen = false;
+            this.createForm = {
+                title: '',
+                pack_name: 'Yume Pack',
+                author_name: this.user?.name || '',
+                emojis: '',
+                is_public: true,
+                audio_duration_ms: null,
+            };
+            this.imageFile = null;
+            this.imagePreviewUrl = '';
+            this.audioFile = null;
+            this.audioPreviewUrl = '';
             this.notify('Stiker berhasil dikonversi dan disimpan.', 'ok');
+            this.activeTab = 'gallery';
             await this.fetchStickers();
         },
 
