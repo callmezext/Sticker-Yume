@@ -402,94 +402,98 @@
                             <span>Lanjutkan dengan Google</span>
                         </button>
 
-                        <div class="grid grid-cols-3 gap-1 rounded-lg border border-[var(--color-line)] bg-[var(--color-bg)] p-1" role="tablist" aria-label="Metode autentikasi">
+                        <div class="grid grid-cols-2 gap-1 rounded-lg border border-[var(--color-line)] bg-[var(--color-bg)] p-1" role="tablist" aria-label="Metode autentikasi">
                             <button type="button" role="tab" :aria-selected="authTab === 'login'" @click="authTab = 'login'; authError = ''; authErrors = {}; authSuccess = '';" class="min-h-[40px] rounded-md text-xs font-semibold transition" :class="authTab === 'login' ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]' : 'text-[var(--color-muted)]'">Masuk</button>
-                            <button type="button" role="tab" :aria-selected="authTab === 'otp'" @click="authTab = 'otp'; authError = ''; authErrors = {}; authSuccess = '';" class="min-h-[40px] rounded-md text-xs font-semibold transition" :class="authTab === 'otp' ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]' : 'text-[var(--color-muted)]'">OTP</button>
                             <button type="button" role="tab" :aria-selected="authTab === 'register'" @click="authTab = 'register'; authError = ''; authErrors = {}; authSuccess = '';" class="min-h-[40px] rounded-md text-xs font-semibold transition" :class="authTab === 'register' ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]' : 'text-[var(--color-muted)]'">Daftar</button>
                         </div>
 
                         <div x-show="authSuccess" x-cloak class="rounded-lg px-3 py-2 text-xs font-medium" style="background-color: var(--color-ok-bg); color: var(--color-ok-text);" x-text="authSuccess"></div>
                         <div x-show="authError" x-cloak role="alert" class="rounded-lg px-3 py-2 text-xs font-medium" style="background-color: var(--color-err-bg); color: var(--color-danger);" x-text="authError"></div>
 
-                        <form x-show="authTab === 'login'" @submit.prevent="submitLogin()" class="space-y-3" novalidate>
+                        <div x-show="authTab === 'login'" class="space-y-3">
+                            <form x-show="!showLoginOtp" @submit.prevent="submitLogin()" class="space-y-3" novalidate>
+                                <div>
+                                    <label for="login-email" class="block text-xs font-semibold">Email</label>
+                                    <input id="login-email" type="email" autocomplete="email" x-model="loginForm.email" placeholder="email@example.com" class="hs-input mt-1 w-full min-h-[44px] px-3 py-2 text-sm" required>
+                                    <p x-show="authErrors.email" x-cloak class="mt-1 text-xs font-medium text-[var(--color-danger)]" x-text="authErrors.email?.[0]"></p>
+                                </div>
+                                <div>
+                                    <label for="login-password" class="block text-xs font-semibold">Password</label>
+                                    <input id="login-password" type="password" autocomplete="current-password" x-model="loginForm.password" placeholder="Masukkan password" class="hs-input mt-1 w-full min-h-[44px] px-3 py-2 text-sm" required>
+                                    <p x-show="authErrors.password" x-cloak class="mt-1 text-xs font-medium text-[var(--color-danger)]" x-text="authErrors.password?.[0]"></p>
+                                </div>
+                                <button type="submit" :disabled="authLoading" class="hs-btn hs-btn-primary w-full">
+                                    <span x-text="authLoading ? 'Memverifikasi...' : 'Masuk'"></span>
+                                </button>
+                            </form>
+
+                            <div x-show="showLoginOtp" x-cloak class="space-y-3">
+                                <div class="grid grid-cols-2 gap-1 rounded-lg border border-[var(--color-line)] bg-[var(--color-bg)] p-1">
+                                    <button type="button" @click="otpChannel = 'email'; authError = ''; authSuccess = '';" class="min-h-[36px] rounded-md text-xs font-semibold transition" :class="otpChannel === 'email' ? 'bg-[var(--color-surface2)] text-[var(--color-ink)]' : 'text-[var(--color-muted)]'">Email OTP</button>
+                                    <button type="button" @click="otpChannel = 'phone'; authError = ''; authSuccess = '';" class="min-h-[36px] rounded-md text-xs font-semibold transition" :class="otpChannel === 'phone' ? 'bg-[var(--color-surface2)] text-[var(--color-ink)]' : 'text-[var(--color-muted)]'">SMS HP</button>
+                                </div>
+
+                                <form x-show="otpChannel === 'email'" @submit.prevent="emailOtpForm.sent ? verifyEmailOtp() : requestEmailOtp()" class="space-y-3" novalidate>
+                                    <div>
+                                        <label for="otp-email" class="block text-xs font-semibold">Email</label>
+                                        <input id="otp-email" type="email" x-model="emailOtpForm.email" placeholder="email@example.com" class="hs-input mt-1 w-full min-h-[44px] px-3 py-2 text-sm" required>
+                                        <p x-show="authErrors.email" x-cloak class="mt-1 text-xs font-medium text-[var(--color-danger)]" x-text="authErrors.email?.[0]"></p>
+                                    </div>
+                                    <div x-show="emailOtpForm.sent" x-cloak class="space-y-2">
+                                        <label for="otp-code" class="block text-xs font-semibold">Kode OTP 6 Digit</label>
+                                        <input id="otp-code" type="text" inputmode="numeric" maxlength="6" x-model="emailOtpForm.code" placeholder="123456" class="hs-input yg-mono w-full min-h-[44px] px-3 py-2 text-sm tracking-widest" required>
+                                        <p x-show="authErrors.code" x-cloak class="text-xs font-medium text-[var(--color-danger)]" x-text="authErrors.code?.[0]"></p>
+                                        <button type="button" @click="requestEmailOtp()" class="text-xs font-medium text-[var(--color-accent-text)] underline">Kirim ulang kode</button>
+                                    </div>
+                                    <button type="submit" :disabled="authLoading" class="hs-btn hs-btn-primary w-full">
+                                        <span x-text="authLoading ? 'Memproses...' : (emailOtpForm.sent ? 'Verifikasi &amp; Masuk' : 'Kirim Kode OTP')"></span>
+                                    </button>
+                                </form>
+
+                                <form x-show="otpChannel === 'phone'" x-cloak @submit.prevent="phoneOtpForm.sent ? verifyPhoneOtp() : requestPhoneOtp()" class="space-y-3" novalidate>
+                                    <div>
+                                        <label for="otp-phone" class="block text-xs font-semibold">Nomor HP (+62)</label>
+                                        <input id="otp-phone" type="tel" x-model="phoneOtpForm.phone" placeholder="+6281234567890" class="hs-input mt-1 w-full min-h-[44px] px-3 py-2 text-sm" required>
+                                    </div>
+                                    <div x-show="phoneOtpForm.sent" x-cloak>
+                                        <label for="otp-sms-code" class="block text-xs font-semibold">Kode OTP SMS</label>
+                                        <input id="otp-sms-code" type="text" inputmode="numeric" maxlength="6" x-model="phoneOtpForm.code" placeholder="123456" class="hs-input yg-mono mt-1 w-full min-h-[44px] px-3 py-2 text-sm tracking-widest" required>
+                                    </div>
+                                    <div id="firebase-recaptcha-container"></div>
+                                    <button type="submit" :disabled="authLoading || !firebaseReady" class="hs-btn hs-btn-primary w-full">
+                                        <span x-text="authLoading ? 'Memproses...' : (phoneOtpForm.sent ? 'Verifikasi &amp; Masuk' : 'Kirim OTP SMS')"></span>
+                                    </button>
+                                </form>
+                            </div>
+
+                            <div class="pt-1 text-center">
+                                <button type="button" @click="showLoginOtp = !showLoginOtp; authError = ''; authErrors = {}; authSuccess = '';" class="text-xs font-semibold text-[var(--color-accent-text)] underline underline-offset-2" x-text="showLoginOtp ? 'Kembali ke Email &amp; Password' : 'Atau masuk cepat via OTP Email / SMS'"></button>
+                            </div>
+                        </div>
+
+                        <form x-show="authTab === 'register'" x-cloak @submit.prevent="submitRegisterWithOtp()" class="space-y-3" novalidate>
                             <div>
-                                <label for="login-email" class="block text-xs font-semibold">Email</label>
-                                <input id="login-email" type="email" autocomplete="email" x-model="loginForm.email" placeholder="email@example.com" class="hs-input mt-1 w-full min-h-[44px] px-3 py-2 text-sm" required>
+                                <label for="reg-email" class="block text-xs font-semibold">Email</label>
+                                <div class="mt-1 flex gap-2">
+                                    <input id="reg-email" type="email" autocomplete="email" x-model="registerForm.email" placeholder="email@example.com" class="hs-input min-h-[44px] flex-1 px-3 py-2 text-sm" required>
+                                    <button type="button" @click="requestRegisterOtp()" :disabled="authLoading || !registerForm.email" class="hs-btn shrink-0 text-xs">
+                                        <span x-text="registerForm.otpSent ? 'Kirim Ulang' : 'Kirim OTP'"></span>
+                                    </button>
+                                </div>
                                 <p x-show="authErrors.email" x-cloak class="mt-1 text-xs font-medium text-[var(--color-danger)]" x-text="authErrors.email?.[0]"></p>
                             </div>
                             <div>
-                                <label for="login-password" class="block text-xs font-semibold">Password</label>
-                                <input id="login-password" type="password" autocomplete="current-password" x-model="loginForm.password" placeholder="Masukkan password" class="hs-input mt-1 w-full min-h-[44px] px-3 py-2 text-sm" required>
+                                <label for="reg-otp" class="block text-xs font-semibold">Kode OTP Email (6 Digit)</label>
+                                <input id="reg-otp" type="text" inputmode="numeric" maxlength="6" x-model="registerForm.code" placeholder="Masukkan kode OTP dari email" class="hs-input yg-mono mt-1 w-full min-h-[44px] px-3 py-2 text-sm tracking-widest" required>
+                                <p x-show="authErrors.code" x-cloak class="mt-1 text-xs font-medium text-[var(--color-danger)]" x-text="authErrors.code?.[0]"></p>
+                            </div>
+                            <div>
+                                <label for="reg-password" class="block text-xs font-semibold">Password</label>
+                                <input id="reg-password" type="password" autocomplete="new-password" x-model="registerForm.password" placeholder="Min. 8 karakter" class="hs-input mt-1 w-full min-h-[44px] px-3 py-2 text-sm" required>
                                 <p x-show="authErrors.password" x-cloak class="mt-1 text-xs font-medium text-[var(--color-danger)]" x-text="authErrors.password?.[0]"></p>
                             </div>
                             <button type="submit" :disabled="authLoading" class="hs-btn hs-btn-primary w-full">
-                                <span x-text="authLoading ? 'Memverifikasi...' : 'Masuk'"></span>
-                            </button>
-                        </form>
-
-                        <div x-show="authTab === 'otp'" x-cloak class="space-y-3">
-                            <div class="grid grid-cols-2 gap-1 rounded-lg border border-[var(--color-line)] bg-[var(--color-bg)] p-1">
-                                <button type="button" @click="otpChannel = 'email'; authError = ''; authSuccess = '';" class="min-h-[36px] rounded-md text-xs font-semibold transition" :class="otpChannel === 'email' ? 'bg-[var(--color-surface2)] text-[var(--color-ink)]' : 'text-[var(--color-muted)]'">Email OTP</button>
-                                <button type="button" @click="otpChannel = 'phone'; authError = ''; authSuccess = '';" class="min-h-[36px] rounded-md text-xs font-semibold transition" :class="otpChannel === 'phone' ? 'bg-[var(--color-surface2)] text-[var(--color-ink)]' : 'text-[var(--color-muted)]'">SMS HP</button>
-                            </div>
-
-                            <form x-show="otpChannel === 'email'" @submit.prevent="emailOtpForm.sent ? verifyEmailOtp() : requestEmailOtp()" class="space-y-3" novalidate>
-                                <div>
-                                    <label for="otp-email" class="block text-xs font-semibold">Email</label>
-                                    <input id="otp-email" type="email" x-model="emailOtpForm.email" placeholder="email@example.com" class="hs-input mt-1 w-full min-h-[44px] px-3 py-2 text-sm" required>
-                                    <p x-show="authErrors.email" x-cloak class="mt-1 text-xs font-medium text-[var(--color-danger)]" x-text="authErrors.email?.[0]"></p>
-                                </div>
-                                <div x-show="emailOtpForm.sent" x-cloak class="space-y-2">
-                                    <label for="otp-code" class="block text-xs font-semibold">Kode OTP 6 Digit</label>
-                                    <input id="otp-code" type="text" inputmode="numeric" maxlength="6" x-model="emailOtpForm.code" placeholder="123456" class="hs-input yg-mono w-full min-h-[44px] px-3 py-2 text-sm tracking-widest" required>
-                                    <p x-show="authErrors.code" x-cloak class="text-xs font-medium text-[var(--color-danger)]" x-text="authErrors.code?.[0]"></p>
-                                    <button type="button" @click="requestEmailOtp()" class="text-xs font-medium text-[var(--color-accent-text)] underline">Kirim ulang kode</button>
-                                </div>
-                                <button type="submit" :disabled="authLoading" class="hs-btn hs-btn-primary w-full">
-                                    <span x-text="authLoading ? 'Memproses...' : (emailOtpForm.sent ? 'Verifikasi &amp; Masuk' : 'Kirim Kode OTP')"></span>
-                                </button>
-                            </form>
-
-                            <form x-show="otpChannel === 'phone'" x-cloak @submit.prevent="phoneOtpForm.sent ? verifyPhoneOtp() : requestPhoneOtp()" class="space-y-3" novalidate>
-                                <div>
-                                    <label for="otp-phone" class="block text-xs font-semibold">Nomor HP (+62)</label>
-                                    <input id="otp-phone" type="tel" x-model="phoneOtpForm.phone" placeholder="+6281234567890" class="hs-input mt-1 w-full min-h-[44px] px-3 py-2 text-sm" required>
-                                </div>
-                                <div x-show="phoneOtpForm.sent" x-cloak>
-                                    <label for="otp-sms-code" class="block text-xs font-semibold">Kode OTP SMS</label>
-                                    <input id="otp-sms-code" type="text" inputmode="numeric" maxlength="6" x-model="phoneOtpForm.code" placeholder="123456" class="hs-input yg-mono mt-1 w-full min-h-[44px] px-3 py-2 text-sm tracking-widest" required>
-                                </div>
-                                <div id="firebase-recaptcha-container"></div>
-                                <button type="submit" :disabled="authLoading || !firebaseReady" class="hs-btn hs-btn-primary w-full">
-                                    <span x-text="authLoading ? 'Memproses...' : (phoneOtpForm.sent ? 'Verifikasi &amp; Masuk' : 'Kirim OTP SMS')"></span>
-                                </button>
-                            </form>
-                        </div>
-
-                        <form x-show="authTab === 'register'" x-cloak @submit.prevent="submitRegister()" class="space-y-3" novalidate>
-                            <div>
-                                <label for="reg-name" class="block text-xs font-semibold">Nama</label>
-                                <input id="reg-name" type="text" autocomplete="name" x-model="registerForm.name" placeholder="Nama Anda" class="hs-input mt-1 w-full min-h-[44px] px-3 py-2 text-sm" required>
-                                <p x-show="authErrors.name" x-cloak class="mt-1 text-xs font-medium text-[var(--color-danger)]" x-text="authErrors.name?.[0]"></p>
-                            </div>
-                            <div>
-                                <label for="reg-email" class="block text-xs font-semibold">Email</label>
-                                <input id="reg-email" type="email" autocomplete="email" x-model="registerForm.email" placeholder="email@example.com" class="hs-input mt-1 w-full min-h-[44px] px-3 py-2 text-sm" required>
-                                <p x-show="authErrors.email" x-cloak class="mt-1 text-xs font-medium text-[var(--color-danger)]" x-text="authErrors.email?.[0]"></p>
-                            </div>
-                            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                <div>
-                                    <label for="reg-password" class="block text-xs font-semibold">Password</label>
-                                    <input id="reg-password" type="password" autocomplete="new-password" x-model="registerForm.password" placeholder="Min. 8 karakter" class="hs-input mt-1 w-full min-h-[44px] px-3 py-2 text-sm" required>
-                                    <p x-show="authErrors.password" x-cloak class="mt-1 text-xs font-medium text-[var(--color-danger)]" x-text="authErrors.password?.[0]"></p>
-                                </div>
-                                <div>
-                                    <label for="reg-password-confirm" class="block text-xs font-semibold">Konfirmasi</label>
-                                    <input id="reg-password-confirm" type="password" autocomplete="new-password" x-model="registerForm.password_confirmation" placeholder="Ulangi password" class="hs-input mt-1 w-full min-h-[44px] px-3 py-2 text-sm" required>
-                                </div>
-                            </div>
-                            <button type="submit" :disabled="authLoading" class="hs-btn hs-btn-primary w-full">
-                                <span x-text="authLoading ? 'Mendaftar...' : 'Daftar &amp; Masuk'"></span>
+                                <span x-text="authLoading ? 'Memverifikasi...' : 'Konfirmasi &amp; Daftar'"></span>
                             </button>
                         </form>
                     </div>

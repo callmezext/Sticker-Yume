@@ -3,8 +3,10 @@
 use App\Models\BotSetting;
 use App\Models\Sticker;
 use App\Models\User;
+use App\Support\OtpCodeGenerator;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
@@ -105,4 +107,44 @@ it('mengizinkan tamu membuat stiker tanpa login tanpa menyimpan ke database', fu
         ]);
 
     expect(Sticker::count())->toBe(0);
+});
+
+it('dapat mendaftar dengan email, kode otp email, dan password saja', function (): void {
+    $this->postJson('/api/auth/otp/request', [
+        'email' => 'baru@yume.tech',
+    ])->assertOk();
+
+    $record = DB::table('email_otp_codes')
+        ->where('email', 'baru@yume.tech')
+        ->latest('id')
+        ->first();
+
+    expect($record)->not->toBeNull();
+
+    // Uji gagal jika OTP salah
+    $this->postJson('/api/register/otp', [
+        'email' => 'baru@yume.tech',
+        'code' => '000000',
+        'password' => 'secret1234',
+    ])->assertUnprocessable()->assertJsonValidationErrors(['code']);
+
+    // Sisipkan OTP yang diketahui hash-nya lalu daftar
+    $knownCode = '654321';
+    DB::table('email_otp_codes')->insert([
+        'email' => 'baru@yume.tech',
+        'code_hash' => OtpCodeGenerator::hash('baru@yume.tech', $knownCode, (string) config('app.key')),
+        'expires_at' => now()->addMinutes(5),
+        'used_at' => null,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $this->postJson('/api/register/otp', [
+        'email' => 'baru@yume.tech',
+        'code' => $knownCode,
+        'password' => 'secret1234',
+    ])->assertCreated()
+        ->assertJsonStructure(['token', 'user' => ['id', 'name', 'email']])
+        ->assertJsonPath('user.email', 'baru@yume.tech')
+        ->assertJsonPath('user.name', 'baru');
 });

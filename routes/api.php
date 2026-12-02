@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::post('login', [AuthController::class, 'login']);
 Route::post('register', [AuthController::class, 'register']);
+Route::post('register/otp', [AuthController::class, 'registerWithOtp']);
 Route::post('auth/firebase', [AuthController::class, 'firebaseLogin']);
 Route::post('auth/otp/request', [AuthController::class, 'requestOtp']);
 Route::post('auth/otp/verify', [AuthController::class, 'verifyOtp']);

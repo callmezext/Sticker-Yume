@@ -142,6 +142,78 @@ class AuthController extends Controller
         $email = strtolower(trim((string) $validated['email']));
         $code = (string) $validated['code'];
 
+        $this->consumeEmailOtpOrFail($email, $code);
+
+        $user = User::where('email', $email)->first();
+        if (! $user) {
+            $user = User::create([
+                'name' => trim((string) ($validated['name'] ?? Str::before($email, '@'))),
+                'email' => $email,
+                'password' => Hash::make(Str::random(32)),
+                'auth_provider' => 'email_otp',
+                'role' => UserRoleResolver::resolveForEmail($email),
+                'email_verified_at' => now(),
+            ]);
+        } else {
+            $user->update([
+                'role' => UserRoleResolver::resolveForEmail($user->email),
+                'email_verified_at' => $user->email_verified_at ?: now(),
+            ]);
+        }
+
+        return $this->issueTokenResponse($user->fresh(), $validated['mode'] ?? 'manage');
+    }
+
+    public function registerWithOtp(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'code' => ['required', 'string', 'size:6'],
+            'password' => ['required', 'string', 'min:8'],
+        ], [
+            'email.required' => 'Email wajib diisi.',
+            'email.email' => 'Format email tidak valid.',
+            'email.unique' => 'Email sudah terdaftar. Silakan masuk.',
+            'code.required' => 'Kode OTP wajib diisi.',
+            'code.size' => 'Kode OTP harus 6 digit.',
+            'password.required' => 'Password wajib diisi.',
+            'password.min' => 'Password minimal 8 karakter.',
+        ]);
+
+        $email = strtolower(trim((string) $validated['email']));
+        $this->consumeEmailOtpOrFail($email, (string) $validated['code']);
+
+        $user = User::create([
+            'name' => Str::before($email, '@'),
+            'email' => $email,
+            'password' => Hash::make((string) $validated['password']),
+            'auth_provider' => 'local',
+            'role' => UserRoleResolver::resolveForEmail($email),
+            'email_verified_at' => now(),
+        ]);
+
+        $tokenResult = $user->createToken('manage', TokenAbilityResolver::resolve('manage'));
+
+        return response()->json([
+            'message' => 'Pendaftaran berhasil.',
+            'token' => $tokenResult->plainTextToken,
+            'token_type' => 'Bearer',
+            'mode' => 'manage',
+            'abilities' => TokenAbilityResolver::resolve('manage'),
+            'user' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'auth_provider' => $user->auth_provider,
+                'role' => $user->role,
+                'whatsapp_linked' => false,
+                'whatsapp_jid' => null,
+            ],
+        ], 201);
+    }
+
+    private function consumeEmailOtpOrFail(string $email, string $code): void
+    {
         $record = DB::table('email_otp_codes')
             ->where('email', $email)
             ->whereNull('used_at')
@@ -171,25 +243,6 @@ class AuthController extends Controller
         DB::table('email_otp_codes')
             ->where('id', $record->id)
             ->update(['used_at' => now(), 'updated_at' => now()]);
-
-        $user = User::where('email', $email)->first();
-        if (! $user) {
-            $user = User::create([
-                'name' => trim((string) ($validated['name'] ?? Str::before($email, '@'))),
-                'email' => $email,
-                'password' => Hash::make(Str::random(32)),
-                'auth_provider' => 'email_otp',
-                'role' => UserRoleResolver::resolveForEmail($email),
-                'email_verified_at' => now(),
-            ]);
-        } else {
-            $user->update([
-                'role' => UserRoleResolver::resolveForEmail($user->email),
-                'email_verified_at' => $user->email_verified_at ?: now(),
-            ]);
-        }
-
-        return $this->issueTokenResponse($user->fresh(), $validated['mode'] ?? 'manage');
     }
 
     public function profile(Request $request): JsonResponse

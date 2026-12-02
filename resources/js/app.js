@@ -69,6 +69,7 @@ function yumeSticker() {
         lang: 'id',
         activeTab: 'studio',
         authTab: 'login',
+        showLoginOtp: false,
         otpChannel: 'email',
         firebaseReady: isFirebaseConfigured(),
 
@@ -85,10 +86,10 @@ function yumeSticker() {
             mode: 'manage',
         },
         registerForm: {
-            name: '',
             email: '',
+            code: '',
             password: '',
-            password_confirmation: '',
+            otpSent: false,
         },
         emailOtpForm: {
             email: '',
@@ -458,58 +459,50 @@ function yumeSticker() {
             }
         },
 
-        async submitRegister() {
+        async requestRegisterOtp() {
             this.authLoading = true;
             this.authError = '';
             this.authErrors = {};
             this.authSuccess = '';
 
-            if (this.registerForm.password !== this.registerForm.password_confirmation) {
-                this.authLoading = false;
-                this.authErrors = { password: ['Konfirmasi password tidak cocok.'] };
-                this.authError = 'Periksa kembali konfirmasi password Anda.';
-                return;
-            }
-
-            if (this.firebaseReady) {
-                try {
-                    const { idToken } = await firebaseRegisterEmail(
-                        this.registerForm.name,
-                        this.registerForm.email,
-                        this.registerForm.password
-                    );
-                    this.registerForm = { name: '', email: '', password: '', password_confirmation: '' };
-                    await this.exchangeFirebaseIdToken(idToken);
-                    this.authLoading = false;
-                    return;
-                } catch (error) {
-                    if (error?.code !== 'auth/operation-not-allowed') {
-                        this.authError = formatFirebaseError(error);
-                        this.authLoading = false;
-                        return;
-                    }
-                }
-            }
-
-            const res = await this.apiRequest('POST', '/api/register', this.registerForm);
+            const res = await this.apiRequest('POST', '/api/auth/otp/request', {
+                email: this.registerForm.email,
+            });
             this.authLoading = false;
 
             if (!res.ok) {
                 this.authErrors = res.data?.errors || {};
-                this.authError = res.data?.message || 'Registrasi gagal. Periksa kembali isian form.';
+                this.authError = res.data?.message || 'Gagal mengirim kode OTP ke email.';
                 return;
             }
 
-            const email = this.registerForm.email;
-            const password = this.registerForm.password;
-            this.registerForm = { name: '', email: '', password: '', password_confirmation: '' };
-            const loginRes = await this.apiRequest('POST', '/api/login', { email, password, mode: 'manage' });
-            if (loginRes.ok) {
-                await this.activateSessionFromResponse(loginRes.data);
+            this.registerForm.otpSent = true;
+            this.authSuccess = res.data?.dev_otp
+                ? `Kode OTP 6 digit dibuat (mode lokal: ${res.data.dev_otp}).`
+                : 'Kode OTP 6 digit telah dikirim ke email Anda. Cek kotak masuk atau spam.';
+        },
+
+        async submitRegisterWithOtp() {
+            this.authLoading = true;
+            this.authError = '';
+            this.authErrors = {};
+            this.authSuccess = '';
+
+            const res = await this.apiRequest('POST', '/api/register/otp', {
+                email: this.registerForm.email,
+                code: this.registerForm.code,
+                password: this.registerForm.password,
+            });
+            this.authLoading = false;
+
+            if (!res.ok) {
+                this.authErrors = res.data?.errors || {};
+                this.authError = res.data?.message || 'Pendaftaran gagal. Periksa email, OTP, dan password.';
                 return;
             }
-            this.authTab = 'login';
-            this.authSuccess = 'Akun berhasil dibuat. Silakan masuk.';
+
+            this.registerForm = { email: '', code: '', password: '', otpSent: false };
+            await this.activateSessionFromResponse(res.data);
         },
 
         async submitLogin() {
