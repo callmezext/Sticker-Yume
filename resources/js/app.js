@@ -1,44 +1,44 @@
 import Alpine from 'alpinejs';
 
 const STORAGE_KEYS = {
-    theme: 'yume_gateway_theme',
-    token: 'yume_gateway_token',
-    mode: 'yume_gateway_mode',
-    user: 'yume_gateway_user',
-    abilities: 'yume_gateway_abilities',
+    theme: 'yume_sticker_theme',
+    token: 'yume_sticker_token',
+    mode: 'yume_sticker_mode',
+    user: 'yume_sticker_user',
+    abilities: 'yume_sticker_abilities',
 };
 
 const MODE_OPTIONS = [
     {
         value: 'read',
         label: 'Read',
-        summary: 'Hanya membaca daftar dan detail blog milik sendiri.',
-        abilities: ['blogs:read'],
+        summary: 'Hanya membaca galeri dan detail stiker.',
+        abilities: ['stickers:read'],
     },
     {
         value: 'edit',
         label: 'Edit',
-        summary: 'Membaca dan mengubah blog milik sendiri.',
-        abilities: ['blogs:read', 'blogs:update'],
+        summary: 'Membaca dan mengubah metadata stiker milik sendiri.',
+        abilities: ['stickers:read', 'stickers:update'],
     },
     {
         value: 'delete',
         label: 'Delete',
-        summary: 'Membaca dan menghapus blog milik sendiri.',
-        abilities: ['blogs:read', 'blogs:delete'],
+        summary: 'Membaca dan menghapus stiker milik sendiri.',
+        abilities: ['stickers:read', 'stickers:delete'],
     },
     {
         value: 'manage',
         label: 'Manage',
-        summary: 'Akses penuh CRUD (read, create, update, delete).',
-        abilities: ['blogs:read', 'blogs:create', 'blogs:update', 'blogs:delete'],
+        summary: 'Akses penuh studio (read, create, update, delete, send WA).',
+        abilities: ['stickers:read', 'stickers:create', 'stickers:update', 'stickers:delete', 'stickers:send'],
     },
 ];
 
-function yumeGateway() {
+function yumeSticker() {
     return {
         theme: 'light',
-        mobileTab: 'feed',
+        mobileTab: 'studio',
         authTab: 'login',
         modeOptions: MODE_OPTIONS,
 
@@ -65,37 +65,63 @@ function yumeGateway() {
         authErrors: {},
         authSuccess: '',
 
-        blogs: [],
-        blogsLoading: false,
-        blogsError: '',
-        blogsErrorStatus: null,
+        stickers: [],
+        stickersLoading: false,
+        stickersError: '',
+        stickersErrorStatus: null,
         filterMine: false,
+        filterType: '',
         searchQuery: '',
 
-        editorOpen: false,
-        editorMode: 'create',
-        editingId: null,
-        blogForm: {
+        createOpen: false,
+        createForm: {
             title: '',
-            content: '',
+            pack_name: 'Yume Pack',
+            author_name: '',
+            emojis: '',
+            is_public: true,
+            audio_duration_ms: null,
         },
-        editorLoading: false,
-        editorError: '',
-        editorErrors: {},
+        imageFile: null,
+        imagePreviewUrl: '',
+        audioFile: null,
+        audioPreviewUrl: '',
+        createLoading: false,
+        createError: '',
+        createErrors: {},
+
+        editOpen: false,
+        editingId: null,
+        editForm: {
+            title: '',
+            pack_name: '',
+            author_name: '',
+            emojis: '',
+            is_public: true,
+        },
+        editLoading: false,
+        editError: '',
+        editErrors: {},
 
         detailOpen: false,
         detailLoading: false,
         detailError: '',
-        detailBlog: null,
+        detailSticker: null,
+        waPhone: '',
+        waLoading: false,
+        waMessage: '',
+        waTone: 'ok',
 
         deleteOpen: false,
         deleteTarget: null,
         deleteLoading: false,
         deleteError: '',
 
+        playingAudioId: null,
+        activeAudioEl: null,
+
         toast: null,
         toastTimer: null,
-
         lastApi: null,
         showRawPayload: false,
 
@@ -118,7 +144,7 @@ function yumeGateway() {
             }
 
             if (this.token) {
-                this.refreshProfileAndBlogs();
+                this.refreshProfileAndStickers();
             }
         },
 
@@ -132,16 +158,30 @@ function yumeGateway() {
             this.applyTheme();
         },
 
-        hasAbility(ability) {
-            return Array.isArray(this.abilities) && (this.abilities.includes(ability) || this.abilities.includes('*'));
-        },
-
         initials(name) {
             if (!name || typeof name !== 'string') {
-                return 'YG';
+                return 'YS';
             }
             const parts = name.trim().split(/\s+/);
-            return parts.slice(0, 2).map((p) => p.charAt(0).toUpperCase()).join('') || 'YG';
+            return parts.slice(0, 2).map((p) => p.charAt(0).toUpperCase()).join('') || 'YS';
+        },
+
+        formatBytes(bytes) {
+            const val = Number(bytes || 0);
+            if (val < 1024) {
+                return `${val} B`;
+            }
+            return `${(val / 1024).toFixed(1)} KB`;
+        },
+
+        typeLabel(type) {
+            if (type === 'audio') {
+                return 'Audio Sticker';
+            }
+            if (type === 'animated') {
+                return 'Animasi';
+            }
+            return 'Statis';
         },
 
         maskedToken() {
@@ -180,7 +220,8 @@ function yumeGateway() {
         },
 
         closeAllModals() {
-            this.editorOpen = false;
+            this.createOpen = false;
+            this.editOpen = false;
             this.detailOpen = false;
             this.deleteOpen = false;
         },
@@ -203,19 +244,17 @@ function yumeGateway() {
             this.token = '';
             this.user = null;
             this.abilities = [];
-            this.blogs = [];
-            this.blogsError = '';
-            this.blogsErrorStatus = null;
+            this.stickers = [];
+            this.stickersError = '';
+            this.stickersErrorStatus = null;
             this.showFullToken = false;
             this.persistSession();
         },
 
-        async apiRequest(method, path, body = null) {
+        async apiRequest(method, path, body = null, isFormData = false) {
             const started = performance.now();
-            const headers = {
-                Accept: 'application/json',
-            };
-            if (body !== null) {
+            const headers = { Accept: 'application/json' };
+            if (body !== null && !isFormData) {
                 headers['Content-Type'] = 'application/json';
             }
             if (this.token) {
@@ -228,7 +267,7 @@ function yumeGateway() {
                 response = await fetch(path, {
                     method,
                     headers,
-                    body: body !== null ? JSON.stringify(body) : undefined,
+                    body: body !== null ? (isFormData ? body : JSON.stringify(body)) : undefined,
                 });
                 const text = await response.text();
                 data = text ? JSON.parse(text) : {};
@@ -303,9 +342,9 @@ function yumeGateway() {
             this.persistSession();
 
             this.loginForm.password = '';
-            this.mobileTab = 'feed';
+            this.mobileTab = 'studio';
             this.notify(`Masuk berhasil dengan mode ${this.mode}.`, 'ok');
-            await this.fetchBlogs();
+            await this.fetchStickers();
         },
 
         async checkProfile() {
@@ -333,7 +372,7 @@ function yumeGateway() {
             this.notify('Token dicabut dan sesi berakhir.', 'ok');
         },
 
-        async refreshProfileAndBlogs() {
+        async refreshProfileAndStickers() {
             const profileRes = await this.apiRequest('GET', '/api/profile');
             if (!profileRes.ok) {
                 if (profileRes.status === 401) {
@@ -344,121 +383,224 @@ function yumeGateway() {
             this.user = profileRes.data.user || this.user;
             this.abilities = profileRes.data.abilities || this.abilities;
             this.persistSession();
-            await this.fetchBlogs();
+            await this.fetchStickers();
         },
 
-        async fetchBlogs() {
+        async fetchStickers() {
             if (!this.token) {
                 return;
             }
-            this.blogsLoading = true;
-            this.blogsError = '';
-            this.blogsErrorStatus = null;
+            this.stickersLoading = true;
+            this.stickersError = '';
+            this.stickersErrorStatus = null;
 
             const params = new URLSearchParams();
             if (this.filterMine) {
                 params.set('mine', '1');
             }
+            if (this.filterType) {
+                params.set('type', this.filterType);
+            }
             if (this.searchQuery.trim() !== '') {
                 params.set('q', this.searchQuery.trim());
             }
-            const queryString = params.toString();
-            const path = queryString ? `/api/blogs?${queryString}` : '/api/blogs';
+            const qs = params.toString();
+            const path = qs ? `/api/stickers?${qs}` : '/api/stickers';
 
             const res = await this.apiRequest('GET', path);
-            this.blogsLoading = false;
+            this.stickersLoading = false;
 
             if (!res.ok) {
-                this.blogsErrorStatus = res.status;
+                this.stickersErrorStatus = res.status;
                 if (res.status === 401) {
-                    this.blogsError = 'Token tidak valid atau sudah dicabut. Masuk ulang untuk memuat daftar blog.';
+                    this.stickersError = 'Token tidak valid atau sudah dicabut. Masuk ulang untuk memuat galeri stiker.';
                 } else if (res.status === 403) {
-                    this.blogsError = 'Token aktif tidak memiliki ability blogs:read.';
+                    this.stickersError = 'Token aktif tidak memiliki ability stickers:read.';
                 } else {
-                    this.blogsError = res.data?.message || 'Gagal memuat daftar blog dari server.';
+                    this.stickersError = res.data?.message || 'Gagal memuat galeri stiker dari server.';
                 }
                 return;
             }
 
-            this.blogs = Array.isArray(res.data?.data) ? res.data.data : [];
+            this.stickers = Array.isArray(res.data?.data) ? res.data.data : [];
         },
 
         openCreateModal() {
             if (!this.token) {
                 this.mobileTab = 'session';
-                this.notify('Masuk terlebih dahulu untuk menulis blog.', 'warn');
+                this.notify('Masuk terlebih dahulu untuk membuat stiker.', 'warn');
                 return;
             }
-            this.editorMode = 'create';
-            this.editingId = null;
-            this.blogForm = { title: '', content: '' };
-            this.editorError = '';
-            this.editorErrors = {};
-            this.editorOpen = true;
-        },
-
-        openEditModal(blog) {
-            this.editorMode = 'edit';
-            this.editingId = blog.id;
-            this.blogForm = {
-                title: blog.title || '',
-                content: blog.content || '',
+            this.createForm = {
+                title: '',
+                pack_name: 'Yume Pack',
+                author_name: this.user?.name || '',
+                emojis: '',
+                is_public: true,
+                audio_duration_ms: null,
             };
-            this.editorError = '';
-            this.editorErrors = {};
-            this.detailOpen = false;
-            this.editorOpen = true;
+            this.imageFile = null;
+            this.imagePreviewUrl = '';
+            this.audioFile = null;
+            this.audioPreviewUrl = '';
+            this.createError = '';
+            this.createErrors = {};
+            this.createOpen = true;
         },
 
-        async submitBlog() {
-            this.editorLoading = true;
-            this.editorError = '';
-            this.editorErrors = {};
+        onImageSelected(event) {
+            const file = event.target.files?.[0] || null;
+            this.imageFile = file;
+            if (this.imagePreviewUrl) {
+                URL.revokeObjectURL(this.imagePreviewUrl);
+            }
+            this.imagePreviewUrl = file ? URL.createObjectURL(file) : '';
+        },
 
-            const isEdit = this.editorMode === 'edit' && this.editingId !== null;
-            const method = isEdit ? 'PUT' : 'POST';
-            const path = isEdit ? `/api/blog/${this.editingId}` : '/api/blogs';
+        onAudioSelected(event) {
+            const file = event.target.files?.[0] || null;
+            this.audioFile = file;
+            if (this.audioPreviewUrl) {
+                URL.revokeObjectURL(this.audioPreviewUrl);
+            }
+            this.audioPreviewUrl = file ? URL.createObjectURL(file) : '';
+            this.createForm.audio_duration_ms = null;
 
-            const res = await this.apiRequest(method, path, this.blogForm);
-            this.editorLoading = false;
+            if (file) {
+                const probe = new Audio(this.audioPreviewUrl);
+                probe.addEventListener('loadedmetadata', () => {
+                    if (Number.isFinite(probe.duration) && probe.duration > 0) {
+                        this.createForm.audio_duration_ms = Math.min(5000, Math.round(probe.duration * 1000));
+                    }
+                });
+            }
+        },
+
+        async submitCreate() {
+            this.createLoading = true;
+            this.createError = '';
+            this.createErrors = {};
+
+            const formData = new FormData();
+            formData.append('title', this.createForm.title);
+            formData.append('pack_name', this.createForm.pack_name);
+            formData.append('author_name', this.createForm.author_name);
+            if (this.createForm.emojis) {
+                formData.append('emojis', this.createForm.emojis);
+            }
+            formData.append('is_public', this.createForm.is_public ? '1' : '0');
+            if (this.imageFile) {
+                formData.append('image', this.imageFile);
+            }
+            if (this.audioFile) {
+                formData.append('audio', this.audioFile);
+                if (this.createForm.audio_duration_ms) {
+                    formData.append('audio_duration_ms', String(this.createForm.audio_duration_ms));
+                }
+            }
+
+            const res = await this.apiRequest('POST', '/api/stickers', formData, true);
+            this.createLoading = false;
 
             if (!res.ok) {
-                this.editorErrors = res.data?.errors || {};
-                if (res.status === 403) {
-                    this.editorError = res.data?.message || 'Aksi ditolak (403). Periksa ability token atau kepemilikan blog.';
-                } else {
-                    this.editorError = res.data?.message || 'Gagal menyimpan blog. Periksa kembali isian form.';
-                }
+                this.createErrors = res.data?.errors || {};
+                this.createError =
+                    res.status === 403
+                        ? res.data?.message || 'Aksi ditolak (403). Token tidak memiliki ability stickers:create.'
+                        : res.data?.message || 'Gagal mengunggah stiker. Periksa isian form.';
                 return;
             }
 
-            this.editorOpen = false;
-            this.notify(isEdit ? 'Perubahan blog disimpan.' : 'Blog baru berhasil diterbitkan.', 'ok');
-            await this.fetchBlogs();
+            this.createOpen = false;
+            this.notify('Stiker berhasil dikonversi dan disimpan.', 'ok');
+            await this.fetchStickers();
         },
 
-        async inspectBlog(blog) {
+        openEditModal(sticker) {
+            this.editingId = sticker.id;
+            this.editForm = {
+                title: sticker.title || '',
+                pack_name: sticker.pack_name || '',
+                author_name: sticker.author_name || '',
+                emojis: sticker.emojis || '',
+                is_public: Boolean(sticker.is_public),
+            };
+            this.editError = '';
+            this.editErrors = {};
+            this.detailOpen = false;
+            this.editOpen = true;
+        },
+
+        async submitEdit() {
+            if (this.editingId === null) {
+                return;
+            }
+            this.editLoading = true;
+            this.editError = '';
+            this.editErrors = {};
+
+            const res = await this.apiRequest('PUT', `/api/stickers/${this.editingId}`, this.editForm);
+            this.editLoading = false;
+
+            if (!res.ok) {
+                this.editErrors = res.data?.errors || {};
+                this.editError =
+                    res.status === 403
+                        ? res.data?.message || 'Aksi ubah ditolak (403). Periksa ability token atau kepemilikan stiker.'
+                        : res.data?.message || 'Gagal memperbarui metadata stiker.';
+                return;
+            }
+
+            this.editOpen = false;
+            this.notify('Metadata stiker berhasil diperbarui.', 'ok');
+            await this.fetchStickers();
+        },
+
+        async inspectSticker(sticker) {
             this.detailOpen = true;
             this.detailLoading = true;
             this.detailError = '';
-            this.detailBlog = null;
+            this.detailSticker = null;
+            this.waMessage = '';
 
-            const res = await this.apiRequest('GET', `/api/blog/${blog.id}`);
+            const res = await this.apiRequest('GET', `/api/stickers/${sticker.id}`);
             this.detailLoading = false;
 
             if (!res.ok) {
                 this.detailError =
                     res.status === 403
-                        ? res.data?.message || 'Akses ditolak (403). Hanya pemilik blog yang dapat melihat detail ini.'
-                        : res.data?.message || 'Gagal mengambil detail blog.';
+                        ? res.data?.message || 'Akses ditolak (403). Stiker privat hanya dapat dilihat pemiliknya.'
+                        : res.data?.message || 'Gagal mengambil detail stiker.';
                 return;
             }
 
-            this.detailBlog = res.data?.data || null;
+            this.detailSticker = res.data?.data || null;
         },
 
-        openDeleteModal(blog) {
-            this.deleteTarget = blog;
+        async sendToWhatsApp() {
+            if (!this.detailSticker) {
+                return;
+            }
+            this.waLoading = true;
+            this.waMessage = '';
+
+            const res = await this.apiRequest('POST', `/api/stickers/${this.detailSticker.id}/send-whatsapp`, {
+                phone: this.waPhone,
+            });
+            this.waLoading = false;
+
+            if (!res.ok) {
+                this.waTone = res.status === 503 || res.status === 403 ? 'warn' : 'err';
+                this.waMessage = res.data?.errors?.phone?.[0] || res.data?.message || 'Gagal mengirim stiker ke WhatsApp.';
+                return;
+            }
+
+            this.waTone = 'ok';
+            this.waMessage = `Stiker diteruskan ke nomor ${res.data?.target}.`;
+        },
+
+        openDeleteModal(sticker) {
+            this.deleteTarget = sticker;
             this.deleteError = '';
             this.detailOpen = false;
             this.deleteOpen = true;
@@ -471,25 +613,50 @@ function yumeGateway() {
             this.deleteLoading = true;
             this.deleteError = '';
 
-            const res = await this.apiRequest('DELETE', `/api/blog/${this.deleteTarget.id}`);
+            const res = await this.apiRequest('DELETE', `/api/stickers/${this.deleteTarget.id}`);
             this.deleteLoading = false;
 
             if (!res.ok) {
                 this.deleteError =
                     res.status === 403
-                        ? res.data?.message || 'Aksi hapus ditolak (403). Pastikan token punya ability blogs:delete dan Anda pemiliknya.'
-                        : res.data?.message || 'Gagal menghapus blog.';
+                        ? res.data?.message || 'Aksi hapus ditolak (403). Pastikan token punya ability stickers:delete dan Anda pemiliknya.'
+                        : res.data?.message || 'Gagal menghapus stiker.';
                 return;
             }
 
             this.deleteOpen = false;
             this.deleteTarget = null;
-            this.notify('Blog berhasil dihapus.', 'ok');
-            await this.fetchBlogs();
+            this.notify('Stiker dan file medianya berhasil dihapus.', 'ok');
+            await this.fetchStickers();
+        },
+
+        toggleCardAudio(sticker) {
+            if (!sticker.audio_url) {
+                return;
+            }
+            if (this.activeAudioEl) {
+                this.activeAudioEl.pause();
+                this.activeAudioEl = null;
+            }
+            if (this.playingAudioId === sticker.id) {
+                this.playingAudioId = null;
+                return;
+            }
+            const audio = new Audio(sticker.audio_url);
+            this.activeAudioEl = audio;
+            this.playingAudioId = sticker.id;
+            audio.addEventListener('ended', () => {
+                if (this.playingAudioId === sticker.id) {
+                    this.playingAudioId = null;
+                }
+            });
+            audio.play().catch(() => {
+                this.playingAudioId = null;
+            });
         },
     };
 }
 
 window.Alpine = Alpine;
-Alpine.data('yumeGateway', yumeGateway);
+Alpine.data('yumeSticker', yumeSticker);
 Alpine.start();

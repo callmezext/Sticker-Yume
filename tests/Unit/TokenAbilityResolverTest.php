@@ -2,16 +2,16 @@
 
 use App\Support\TokenAbilityResolver;
 
-test('memetakan mode login ke daftar ability token yang sesuai', function (?string $mode, array $expected): void {
+test('memetakan mode login ke daftar ability token stiker yang sesuai', function (?string $mode, array $expected): void {
     expect(TokenAbilityResolver::resolve($mode))->toBe($expected);
 })->with([
-    'null default ke read' => [null, ['blogs:read']],
-    'string kosong default ke read' => ['', ['blogs:read']],
-    'mode read' => ['read', ['blogs:read']],
-    'mode edit' => ['edit', ['blogs:read', 'blogs:update']],
-    'mode delete' => ['delete', ['blogs:read', 'blogs:delete']],
-    'mode manage' => ['manage', ['blogs:read', 'blogs:create', 'blogs:update', 'blogs:delete']],
-    'normalisasi huruf besar dan spasi' => [' MANAGE ', ['blogs:read', 'blogs:create', 'blogs:update', 'blogs:delete']],
+    'null default ke read' => [null, ['stickers:read']],
+    'string kosong default ke read' => ['', ['stickers:read']],
+    'mode read' => ['read', ['stickers:read']],
+    'mode edit' => ['edit', ['stickers:read', 'stickers:update']],
+    'mode delete' => ['delete', ['stickers:read', 'stickers:delete']],
+    'mode manage' => ['manage', ['stickers:read', 'stickers:create', 'stickers:update', 'stickers:delete', 'stickers:send']],
+    'normalisasi huruf besar dan spasi' => [' MANAGE ', ['stickers:read', 'stickers:create', 'stickers:update', 'stickers:delete', 'stickers:send']],
 ]);
 
 test('melempar InvalidArgumentException untuk mode token tidak valid', function (): void {

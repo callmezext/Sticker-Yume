@@ -21,10 +21,10 @@ class TokenAbilityResolver
         $normalized = ($mode === null || trim($mode) === '') ? 'read' : strtolower(trim($mode));
 
         return match ($normalized) {
-            'read' => ['blogs:read'],
-            'edit' => ['blogs:read', 'blogs:update'],
-            'delete' => ['blogs:read', 'blogs:delete'],
-            'manage' => ['blogs:read', 'blogs:create', 'blogs:update', 'blogs:delete'],
+            'read' => ['stickers:read'],
+            'edit' => ['stickers:read', 'stickers:update'],
+            'delete' => ['stickers:read', 'stickers:delete'],
+            'manage' => ['stickers:read', 'stickers:create', 'stickers:update', 'stickers:delete', 'stickers:send'],
             default => throw new InvalidArgumentException("Mode token tidak valid: {$mode}"),
         };
     }

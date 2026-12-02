@@ -2,10 +2,10 @@
 
 namespace App\Support;
 
-class BlogOwnership
+class StickerOwnership
 {
     public static function allows(int $userId, ?int $ownerId): bool
     {
-        return $userId === $ownerId;
+        return $ownerId !== null && $userId === $ownerId;
     }
 }

@@ -1,8 +1,8 @@
-# DESIGN.md: YUME GATEWAY
+# DESIGN.md: YUME STICKER
 
 ## Direction Summary
-- **Product:** YUME GATEWAY (Sanctum Blog API Console)
-- **Surface Mode:** Operate (interactive API workspace and CRUD console)
+- **Product:** YUME STICKER (Sticker & Audio Pack API Studio)
+- **Surface Mode:** Operate (interactive sticker creation studio and Sanctum API console)
 - **Dials:** `ENERGY 2 / RHYTHM 2 / MOTION 1`
 - **Visual Language:** Tactile Micro-UI / Neumorphic-Glass Hybrid
 
@@ -30,10 +30,10 @@ Core palette uses warm neutral tactile surfaces with one deliberate Cobalt accen
 ## Typography (Self-Hosted via Vite Bunny Fonts)
 - **Display & Wordmark:** `Bricolage Grotesque` (500, 600, 700), chosen for its warm geometric-tactile character rather than default AI sans fonts.
 - **Body & UI Controls:** `Onest` (400, 500, 600), chosen for high legibility across dense form controls and mobile viewports.
-- **Technical API Data:** `Azeret Mono` (400, 500), restricted strictly to HTTP methods, endpoint paths, status codes, and Bearer token previews.
+- **Technical API Data:** `Azeret Mono` (400, 500), restricted strictly to HTTP methods, endpoint paths, status codes, file metadata, and Bearer token previews.
 
 ## Tactile & Glass Discipline (R-10, R-11, R-12, R-31)
-- **Glassmorphism Dose Cap (R-10):** applied strictly to 2 elements only: (1) `.yg-glass-bar` sticky topbar, and (2) `.yg-glass-sheet` modal dialog surfaces. All workspace plates and forms remain solid matte.
-- **Radius Hierarchy (R-11):** `16px` for major plates/modals, `12px` for tactile keys and recessed wells, `8px` for inline status tags.
+- **Glassmorphism Dose Cap (R-10):** applied strictly to 2 elements only: (1) `.yg-glass-bar` sticky topbar, and (2) `.yg-glass-sheet` modal dialog surfaces. All studio plates, sticker cards, and forms remain solid matte.
+- **Radius Hierarchy (R-11):** `16px` for major plates/modals, `12px` for tactile keys and recessed wells, `8px` for inline type/status tags.
 - **Motion (MOTION 1):** physical press detent (`translateY(1px)` + inset shadow) and hover lift only; zero endless loops or decorative pulses.
-- **Responsive Architecture (R-03):** 3 distinct viewport states (Desktop 2-pane 12-col rail + main stage, Tablet single-pane with bottom switcher, Mobile `< 640px` single-column with `44px+` safe-area bottom navigation).
+- **Responsive Architecture (R-03):** 3 distinct viewport states (Desktop 12-col rail + 2-col sticker grid, Tablet single-pane with bottom switcher, Mobile `< 640px` single-column with `44px+` safe-area bottom navigation).

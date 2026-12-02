@@ -35,4 +35,8 @@ return [
         ],
     ],
 
+    'whatsapp_worker' => [
+        'url' => env('WHATSAPP_WORKER_URL', ''),
+    ],
+
 ];

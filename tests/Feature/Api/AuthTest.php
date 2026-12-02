@@ -92,11 +92,11 @@ it('login berhasil dan menerbitkan token dengan ability sesuai mode', function (
 
     expect($response->json('token'))->toBeString()->not->toBeEmpty();
 })->with([
-    'default tanpa mode' => [null, ['blogs:read']],
-    'mode read' => ['read', ['blogs:read']],
-    'mode edit' => ['edit', ['blogs:read', 'blogs:update']],
-    'mode delete' => ['delete', ['blogs:read', 'blogs:delete']],
-    'mode manage' => ['manage', ['blogs:read', 'blogs:create', 'blogs:update', 'blogs:delete']],
+    'default tanpa mode' => [null, ['stickers:read']],
+    'mode read' => ['read', ['stickers:read']],
+    'mode edit' => ['edit', ['stickers:read', 'stickers:update']],
+    'mode delete' => ['delete', ['stickers:read', 'stickers:delete']],
+    'mode manage' => ['manage', ['stickers:read', 'stickers:create', 'stickers:update', 'stickers:delete', 'stickers:send']],
 ]);
 
 it('menolak login dengan password salah atau mode tidak valid', function (array $payload, string $invalidField): void {
@@ -138,7 +138,7 @@ it('menampilkan profil untuk user terautentikasi dan menolak tamu', function ():
         ->getJson('/api/profile')
         ->assertOk()
         ->assertJsonPath('user.id', $user->id)
-        ->assertJsonPath('abilities', ['blogs:read', 'blogs:create', 'blogs:update', 'blogs:delete']);
+        ->assertJsonPath('abilities', ['stickers:read', 'stickers:create', 'stickers:update', 'stickers:delete', 'stickers:send']);
 });
 
 it('logout mencabut token aktif dari database', function (): void {

@@ -2,18 +2,18 @@
 
 namespace App\Trait;
 
-use App\Models\Blog;
-use App\Support\BlogOwnership;
+use App\Models\Sticker;
+use App\Support\StickerOwnership;
 use Illuminate\Http\Request;
 
 trait EnsureOwnerTrait
 {
-    private function ensureOwner(Request $request, Blog $blog): void
+    private function ensureOwner(Request $request, Sticker $sticker): void
     {
         abort_unless(
-            BlogOwnership::allows($request->user()->id, $blog->user_id),
+            StickerOwnership::allows($request->user()->id, $sticker->user_id),
             403,
-            'Blog ini hanya dapat diakses oleh pemiliknya.'
+            'Stiker ini hanya dapat diakses atau diubah oleh pemiliknya.'
         );
     }
 }

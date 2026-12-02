@@ -1,4 +1,4 @@
-# Laporan Praktikum API: YUME GATEWAY
+# Laporan Praktikum API: YUME STICKER
 
 ## Identitas Praktikan
 
@@ -15,15 +15,17 @@
 
 ## 1. Deskripsi Proyek dan Arsitektur
 
-**YUME GATEWAY** adalah proyek praktikum REST API manajemen blog yang dibangun dengan **Laravel 13** (PHP 8.3), **Laravel Sanctum v4**, **Pest v4**, serta antarmuka klien web responsif berbasis **Blade + Alpine.js v3 + Tailwind CSS v4 + Vite 8**.
+**YUME STICKER** adalah aplikasi full-stack **Sticker & Audio Sticker Studio** berbasis REST API (**Laravel 13**, **PHP 8.3**, **Laravel Sanctum v4**, **Pest v4**) dengan antarmuka klien web responsif (**Blade + Alpine.js v3 + Tailwind CSS v4 + Vite 8**).
 
-Seluruh fitur utama yang dipersyaratkan pada praktikum telah diimplementasikan dan diuji secara otomatis maupun interaktif:
+Aplikasi ini memungkinkan pengguna mengunggah gambar (`PNG`, `JPG`, `WebP`) atau animasi (`GIF`) untuk dikonversi otomatis menjadi kanvas stiker **WebP 512x512** menggunakan `ffmpeg`, menyisipkan **audio maksimal 5 detik** (dikonversi ke Opus OGG), mengelola metadata pack stiker, mengunduh hasil `.webp`, serta meneruskan stiker ke worker WhatsApp (`ourin-baileys`) melalui endpoint API.
+
+Seluruh 6 syarat wajib praktikum terpenuhi:
 1. **Authentikasi** berbasis Personal Access Token (Bearer Token) melalui Laravel Sanctum.
-2. **Otorisasi** berlapis menggunakan Sanctum Token Abilities dan validasi kepemilikan resource (`BlogOwnership` dan `EnsureOwnerTrait`).
-3. **CRUD (BREAD)** lengkap untuk entitas `Blog` beserta fitur filter kepemilikan (`?mine=1`) dan pencarian (`?q=`).
-4. **Validation** terstruktur melalui kelas Laravel Form Request (`RegisterRequest`, `LoginRequest`, `StoreBlogRequest`, `UpdateBlogRequest`).
-5. **Integration Testing (Feature Tests)** untuk autentikasi, otorisasi, validasi, dan operasi CRUD.
-6. **Unit Testing** untuk logika murni kepemilikan blog dan pemetaan ability token.
+2. **Otorisasi** berlapis menggunakan Sanctum Token Abilities (`stickers:*`) dan validasi kepemilikan resource (`StickerOwnership` & `EnsureOwnerTrait`).
+3. **CRUD (BREAD)** lengkap untuk entitas `Sticker` beserta filter kepemilikan (`?mine=1`), filter tipe (`?type=static|animated|audio`), dan pencarian (`?q=`).
+4. **Validation** terstruktur melalui Laravel Form Requests (`RegisterRequest`, `LoginRequest`, `StoreStickerRequest`, `UpdateStickerRequest`, `SendStickerRequest`).
+5. **Integration Testing (Feature Tests)** untuk autentikasi, upload media (`Storage::fake`), CRUD, validasi `422`, otorisasi `401`/`403`, dan integrasi worker WhatsApp (`Http::fake`).
+6. **Unit Testing** untuk logika murni kepemilikan stiker, pemetaan ability token, dan validasi metadata/durasi audio/nomor WhatsApp.
 
 ---
 
@@ -35,13 +37,14 @@ Seluruh fitur utama yang dipersyaratkan pada praktikum telah diimplementasikan d
 | `POST` | `/api/login` | Publik | Login dan menerbitkan Bearer token sesuai `mode` |
 | `GET` | `/api/profile` | `auth:sanctum` | Mengambil data profil user dan daftar ability aktif |
 | `POST` | `/api/logout` | `auth:sanctum` | Mencabut token aktif dari database |
-| `GET` | `/api/blogs` | `auth:sanctum`, `abilities:blogs:read` | Menampilkan daftar blog (mendukung `?mine=1` dan `?q=`) |
-| `POST` | `/api/blogs` | `auth:sanctum`, `abilities:blogs:create` | Menambahkan blog baru dengan `user_id` pemilik otomatis |
-| `GET` | `/api/blog/{id}` | `auth:sanctum`, `abilities:blogs:read` | Menampilkan detail blog (khusus pemilik) |
-| `PUT` | `/api/blog/{id}` | `auth:sanctum`, `abilities:blogs:update` | Memperbarui judul dan isi blog (khusus pemilik) |
-| `DELETE` | `/api/blog/{id}` | `auth:sanctum`, `abilities:blogs:delete` | Menghapus blog (khusus pemilik) |
+| `GET` | `/api/stickers` | `auth:sanctum`, `abilities:stickers:read` | Daftar stiker (`?mine=1`, `?type=`, `?q=`) |
+| `POST` | `/api/stickers` | `auth:sanctum`, `abilities:stickers:create` | Unggah & konversi stiker gambar/GIF/audio (`multipart/form-data`) |
+| `GET` | `/api/stickers/{id}` | `auth:sanctum`, `abilities:stickers:read` | Detail stiker (stiker privat hanya untuk pemilik) |
+| `PUT` | `/api/stickers/{id}` | `auth:sanctum`, `abilities:stickers:update` | Memperbarui metadata stiker (khusus pemilik) |
+| `DELETE` | `/api/stickers/{id}` | `auth:sanctum`, `abilities:stickers:delete` | Menghapus stiker beserta file medianya (khusus pemilik) |
+| `POST` | `/api/stickers/{id}/send-whatsapp` | `auth:sanctum`, `abilities:stickers:send` | Meneruskan stiker ke worker WhatsApp `ourin-baileys` (khusus pemilik) |
 
-Dokumentasi OpenAPI interaktif juga tersedia pada route `/docs/api` melalui paket `dedoc/scramble`.
+Dokumentasi OpenAPI interaktif tersedia pada route `/docs/api` melalui paket `dedoc/scramble`.
 
 ---
 
@@ -50,76 +53,56 @@ Dokumentasi OpenAPI interaktif juga tersedia pada route `/docs/api` melalui pake
 ### 3.1 Authentikasi
 
 Implementasi berada di `app/Http/Controllers/Api/AuthController.php`:
-- **Register (`POST /api/register`):** memvalidasi nama, email unik, dan password terkonfirmasi, lalu melakukan hashing dengan `Hash::make()` sebelum menyimpan ke tabel `users` (HTTP `201 Created`).
-- **Login (`POST /api/login`):** mencocokkan email dan hash password. Jika valid, sistem memetakan parameter `mode` (`read`, `edit`, `delete`, `manage`) ke daftar Sanctum abilities melalui `TokenAbilityResolver::resolve()` dan menerbitkan Bearer token.
-- **Profile (`GET /api/profile`):** mengembalikan identitas pengguna terautentikasi beserta daftar abilities token aktif.
-- **Logout (`POST /api/logout`):** menghapus token yang sedang digunakan lewat `$request->user()->currentAccessToken()?->delete()`.
-
-Contoh response `POST /api/login`:
-```json
-{
-  "token_type": "Bearer",
-  "token": "1|xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
-  "mode": "manage",
-  "abilities": [
-    "blogs:read",
-    "blogs:create",
-    "blogs:update",
-    "blogs:delete"
-  ],
-  "user": {
-    "id": 1,
-    "name": "Rina Pratama",
-    "email": "rina@example.test"
-  }
-}
-```
+- **Register (`POST /api/register`):** memvalidasi nama, email unik, dan password terkonfirmasi, lalu melakukan hashing dengan `Hash::make()` (HTTP `201 Created`).
+- **Login (`POST /api/login`):** memverifikasi kredensial lalu memetakan `mode` (`read`, `edit`, `delete`, `manage`) ke daftar Sanctum abilities lewat `TokenAbilityResolver::resolve()` dan menerbitkan Bearer token.
+- **Profile (`GET /api/profile`):** mengembalikan identitas pengguna terautentikasi dan abilities token aktif.
+- **Logout (`POST /api/logout`):** menghapus token aktif dengan `$request->user()->currentAccessToken()?->delete()`.
 
 ### 3.2 Otorisasi
 
 Otorisasi diterapkan dalam dua lapis:
-1. **Lapis Token Abilities (`routes/api.php` dan `bootstrap/app.php`):**
-   - Alias middleware `abilities` diarahkan ke `Laravel\Sanctum\Http\Middleware\CheckAbilities`.
-   - Setiap endpoint CRUD mensyaratkan ability spesifik (`blogs:read`, `blogs:create`, `blogs:update`, `blogs:delete`). Permintaan dengan token tanpa ability yang sesuai akan ditolak dengan HTTP `403 Forbidden`.
-   - Pemetaan mode ke abilities dikelola oleh `app/Support/TokenAbilityResolver.php`:
-     - `read`: `['blogs:read']`
-     - `edit`: `['blogs:read', 'blogs:update']`
-     - `delete`: `['blogs:read', 'blogs:delete']`
-     - `manage`: `['blogs:read', 'blogs:create', 'blogs:update', 'blogs:delete']`
-2. **Lapis Kepemilikan Resource (`app/Trait/EnsureOwnerTrait.php` dan `app/Support/BlogOwnership.php`):**
-   - Pada aksi `read`, `edit`, dan `delete`, controller memanggil `$this->ensureOwner($request, $blog)`.
-   - Jika `$blog->user_id !== $request->user()->id`, sistem langsung menghentikan eksekusi dengan HTTP `403 Forbidden` dan pesan `"Blog ini hanya dapat diakses oleh pemiliknya."`.
+1. **Lapis Token Abilities (`routes/api.php` dan `app/Support/TokenAbilityResolver.php`):**
+   - `read`: `['stickers:read']`
+   - `edit`: `['stickers:read', 'stickers:update']`
+   - `delete`: `['stickers:read', 'stickers:delete']`
+   - `manage`: `['stickers:read', 'stickers:create', 'stickers:update', 'stickers:delete', 'stickers:send']`
+   - Token tanpa ability yang dipersyaratkan pada endpoint otomatis ditolak dengan HTTP `403 Forbidden`.
+2. **Lapis Kepemilikan Resource (`app/Trait/EnsureOwnerTrait.php` dan `app/Support/StickerOwnership.php`):**
+   - Operasi `edit`, `delete`, `sendWhatsApp`, serta `read` pada stiker privat (`is_public = false`) memanggil `$this->ensureOwner($request, $sticker)`.
+   - Jika `$sticker->user_id !== $request->user()->id`, sistem mengembalikan HTTP `403 Forbidden`.
 
-### 3.3 CRUD (BREAD)
+### 3.3 CRUD dan Pemrosesan Media
 
-Implementasi berada di `app/Http/Controllers/Api/BlogController.php` dan model `app/Models/Blog.php`:
-- **Browse (`GET /api/blogs`):** mengambil daftar blog terbaru dengan eager loading `user:id,name`, penanda `is_owner`, filter `?mine=1`, dan pencarian `?q=`.
-- **Add (`POST /api/blogs`):** membuat blog baru dan mengikat `user_id` secara otomatis ke `$request->user()->id` (HTTP `201 Created`).
-- **Read (`GET /api/blog/{id}`):** menampilkan detail satu blog milik user atau `404 Not Found` bila ID tidak ada.
-- **Edit (`PUT /api/blog/{id}`):** memperbarui `title` dan `content` blog milik user dan mengembalikan data terbaru.
-- **Delete (`DELETE /api/blog/{id}`):** menghapus entri blog milik user dari database.
+Implementasi berada di `app/Http/Controllers/Api/StickerController.php` dan `app/Services/StickerMediaProcessor.php`:
+- **Create (`POST /api/stickers`):** mengonversi gambar/GIF ke kanvas `512x512` `image/webp` via `ffmpeg` (`libwebp`) serta memangkas/mengonversi audio opsional ke `<= 5 detik` Opus OGG (`libopus`), lalu mengikat `user_id` ke pengguna yang sedang login (`201 Created`).
+- **Browse (`GET /api/stickers`):** menampilkan stiker publik serta stiker privat milik user login, mendukung `?mine=1`, `?type=static|animated|audio`, dan `?q=`.
+- **Read (`GET /api/stickers/{id}`):** menampilkan detail stiker dan URL unduh/preview.
+- **Update (`PUT /api/stickers/{id}`):** memperbarui `title`, `pack_name`, `author_name`, `emojis`, dan visibilitas `is_public`.
+- **Delete (`DELETE /api/stickers/{id}`):** menghapus record database sekaligus file gambar dan audio dari disk `public`.
 
 ### 3.4 Validation
 
 Seluruh validasi dipisahkan ke kelas Form Request di `app/Http/Requests/Api/`:
-- `RegisterRequest`: `name` (`required|string|min:2|max:255`), `email` (`required|email|max:255|unique:users,email`), `password` (`required|string|min:8|confirmed`).
-- `LoginRequest`: `email` (`required|email`), `password` (`required|string`), `mode` (`nullable|string|in:read,edit,delete,manage`). Validasi `mode` ini mencegah galat 500 apabila klien mengirim mode yang tidak dikenal.
-- `StoreBlogRequest` & `UpdateBlogRequest`: `title` (`required|string|min:3|max:160`), `content` (`required|string|min:5`).
+- `RegisterRequest` dan `LoginRequest`: validasi akun dan daftar `mode` yang sah (`Rule::in`).
+- `StoreStickerRequest`: validasi `title`, `pack_name`, `author_name`, file `image` (`mimes:png,jpg,jpeg,webp,gif`, maks 5 MB), file `audio` opsional (`mimes:mp3,ogg,wav,m4a,webm`, maks 3 MB), dan `audio_duration_ms` (maks `5000` ms / 5 detik).
+- `UpdateStickerRequest`: validasi pembaruan metadata stiker.
+- `SendStickerRequest`: validasi format nomor WhatsApp (08... / 628...) menggunakan `StickerMetadataValidator::normalizeWhatsAppTarget()`.
 
-Setiap kegagalan validasi pada prefix `/api/*` otomatis mengembalikan JSON HTTP `422 Unprocessable Content` berisi detail pesan per field.
+Setiap input tidak valid mengembalikan HTTP `422 Unprocessable Content` dalam format JSON.
 
 ### 3.5 Integration Testing (Feature Tests)
 
-Pengujian integrasi ditulis menggunakan **Pest v4** dengan trait `LazilyRefreshDatabase` pada SQLite in-memory:
-- `tests/Feature/Api/AuthTest.php`: menguji registrasi valid, 4 kasus validasi registrasi gagal (422), login pada seluruh mode token (`null`, `read`, `edit`, `delete`, `manage`), penolakan password salah & mode asing (422), akses `/api/profile` (401 vs 200), dan pencabutan token saat logout.
-- `tests/Feature/Api/BlogCrudTest.php`: menguji pembuatan blog beserta penyimpanan `user_id`, daftar blog, filter `?mine=1` & pencarian `?q=`, detail blog, pembaruan blog, penghapusan blog, penolakan payload tidak valid (422), dan respons 404 untuk ID tidak ada.
-- `tests/Feature/Api/BlogAuthorizationTest.php`: menguji penolakan akses tanpa token (401), penolakan token tanpa ability yang sesuai (403), serta penolakan pengguna lain mengakses/mengubah/menghapus blog milik orang lain (403).
+Ditulis dengan **Pest v4** (`LazilyRefreshDatabase` pada SQLite in-memory):
+- `tests/Feature/Api/AuthTest.php`: register valid & 4 kasus gagal (422), login semua mode + kredensial salah + mode asing (422), profile (401 vs 200), logout pencabutan token.
+- `tests/Feature/Api/StickerCrudTest.php`: upload stiker statis & audio sticker dengan `Storage::fake('public')` & `UploadedFile::fake()`, filter browse (`?mine=1`, `?type=`, `?q=`), detail, update metadata, delete beserta penghapusan file fisik, validasi 422, 404, serta pengiriman WA dengan `Http::fake()` (200 & 503).
+- `tests/Feature/Api/StickerAuthorizationTest.php`: penolakan tamu (401), penolakan token tanpa ability (403), dan penolakan pengguna lain mengakses stiker privat / mengubah / menghapus / mengirim stiker milik orang lain (403).
 
 ### 3.6 Unit Testing
 
-Pengujian unit menguji logika murni tanpa ketergantungan HTTP atau database:
-- `tests/Unit/BlogOwnershipTest.php`: memverifikasi `BlogOwnership::allows()` untuk skenario pemilik, pengguna lain, dan owner `null`.
-- `tests/Unit/TokenAbilityResolverTest.php`: memverifikasi `TokenAbilityResolver::resolve()` untuk semua mode valid, default fallback, normalisasi huruf/spasi, pelemparan `InvalidArgumentException` pada mode asing, serta `TokenAbilityResolver::isValidMode()`.
+Menguji logika murni tanpa ketergantungan HTTP atau database:
+- `tests/Unit/StickerOwnershipTest.php`: memverifikasi `StickerOwnership::allows()`.
+- `tests/Unit/TokenAbilityResolverTest.php`: memverifikasi pemetaan seluruh mode, default fallback, normalisasi, dan `InvalidArgumentException`.
+- `tests/Unit/StickerMetadataValidatorTest.php`: memverifikasi batas durasi audio <= 5000 ms, normalisasi nomor WhatsApp ke `62...`, deteksi tipe stiker (`static`/`animated`/`audio`), dan sanitasi nama pack.
 
 ---
 
@@ -127,64 +110,51 @@ Pengujian unit menguji logika murni tanpa ketergantungan HTTP atau database:
 
 ### 4.1 Hasil Automated Testing (Pest)
 
-Perintah yang dijalankan:
 ```bash
 php artisan test --compact
 ```
 
-Hasil eksekusi:
-- **Total test:** 43 test
-- **Lulus:** 43 passed (0 failed)
-- **Total assertions:** 128 assertions
-- **Durasi:** ~1.33 detik
+- **Total test:** 56 test
+- **Lulus:** 56 passed (0 failed)
+- **Total assertions:** 167 assertions
+- **Durasi:** ~1.42 detik
 
-### 4.2 Hasil Pengujian Antarmuka Web & Responsif (YUME GATEWAY)
+### 4.2 Hasil Pengujian Antarmuka & Responsif (YUME STICKER)
 
-Antarmuka klien web (`resources/views/welcome.blade.php`, `resources/css/app.css`, `resources/js/app.js`) dirancang dengan gaya **Tactile Micro-UI / Neumorphic-Glass Hybrid** (detail sistem desain tercatat di `DESIGN.md`) dan diverifikasi langsung menggunakan Chrome DevTools:
+Antarmuka web **YUME STICKER** (`Tactile Micro-UI / Neumorphic-Glass Hybrid`, detail di `DESIGN.md`) diverifikasi langsung pada Chrome DevTools:
 
 | Aspek Uji | Target / Ukuran | Hasil |
 | --- | --- | --- |
-| Kontras warna WCAG AA (`contrast-check.py`) | 19 pasangan Light & Dark | **PASS** (rasio terendah 5.66:1, seluruhnya >= 4.5:1) |
-| Desktop Viewport | `1440 x 900` | **PASS** (`scrollWidth: 1432 <= 1440`, nol overflow) |
-| Tablet Viewport | `768 x 1024` | **PASS** (`scrollWidth: 768 <= 768`, navigasi bawah aktif) |
-| Mobile Viewport (Emulated Touch) | `375 x 812` | **PASS** (`scrollWidth: 375 <= 375`, target tap `44px`) |
-| Theme Toggle | Light <-> Dark | **PASS** (`data-theme` berubah mulus, teks terbaca) |
-| Tipografi Self-Hosted (`Vite::fonts()`) | Bricolage Grotesque, Onest, Azeret Mono | **PASS** (ketiga keluarga font terunduh & aktif) |
-| Alur Interaktif Live | Register -> Login -> 422 -> Create 201 -> Detail + Escape -> Delete 200 -> Profile 200 -> Logout | **PASS** (nol error JavaScript runtime) |
+| Kontras WCAG AA (`contrast-check.py`) | 19 pasangan Light & Dark | **PASS** (rasio terendah 5.66:1, seluruhnya >= 4.5:1) |
+| Desktop Viewport | `1440 x 900` | **PASS** (`scrollWidth: 1440 <= 1440`, nol overflow) |
+| Tablet Viewport | `768 x 1024` | **PASS** (`scrollWidth: 768 <= 768`) |
+| Mobile Viewport (Touch Emulated) | `375 x 812` | **PASS** (`scrollWidth: 375 <= 375`, target tap `44x87px`) |
+| Tipografi Self-Hosted (`Vite::fonts()`) | Bricolage Grotesque, Onest, Azeret Mono | **PASS** (seluruh keluarga font aktif) |
+| Alur Interaktif & Konversi Nyata | Register -> Login -> 422 -> Upload PNG -> Konversi `ffmpeg` WebP 512x512 -> Detail + Escape -> Edit -> Delete -> Logout | **PASS** (nol error JavaScript runtime) |
 
 ---
 
 ## 5. Cara Menjalankan Proyek Secara Lokal
 
 ```bash
-# 1. Clone repository
 git clone https://github.com/callmezext/YUME-API.git
 cd YUME-API
-
-# 2. Pasang dependensi backend & frontend
 composer install
 npm install
-
-# 3. Siapkan environment & database SQLite
 cp .env.example .env
 php artisan key:generate
 touch database/database.sqlite
 php artisan migrate
-
-# 4. Build aset frontend
+php artisan storage:link
 npm run build
-
-# 5. Jalankan test suite (Integration + Unit)
 php artisan test --compact
-
-# 6. Jalankan server lokal
 php artisan serve
 ```
 
-Buka `http://127.0.0.1:8000` di browser untuk mencoba konsol **YUME GATEWAY**, atau `/docs/api` untuk melihat spesifikasi OpenAPI.
+Opsional: atur `WHATSAPP_WORKER_URL` pada `.env` jika ingin menyambungkan endpoint `/api/stickers/{id}/send-whatsapp` ke worker `ourin-baileys`.
 
 ---
 
 ## 6. Kesimpulan
 
-Seluruh kebutuhan praktikum API (Authentikasi Sanctum, Otorisasi berlapis berbasis ability & kepemilikan, CRUD/BREAD blog, Validation via Form Request, Integration Testing, dan Unit Testing) telah terimplementasi secara terstruktur dan terverifikasi oleh 43 automated test Pest serta pengujian langsung pada antarmuka klien responsif **YUME GATEWAY**.
+Seluruh 6 pilar praktikum API (Authentikasi Sanctum, Otorisasi berlapis, CRUD + pemrosesan media stiker WebP/Audio, Validation Form Request, Integration Testing, dan Unit Testing) telah terimplementasi pada **YUME STICKER** dan terverifikasi oleh 56 automated test Pest serta pengujian antarmuka responsif lintas perangkat.

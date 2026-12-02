@@ -43,7 +43,7 @@ class AuthController extends Controller
 
         $mode = $data['mode'] ?? 'read';
         $abilities = TokenAbilityResolver::resolve($mode);
-        $token = $user->createToken("blog-{$mode}", $abilities)->plainTextToken;
+        $token = $user->createToken("sticker-{$mode}", $abilities)->plainTextToken;
 
         return response()->json([
             'token_type' => 'Bearer',

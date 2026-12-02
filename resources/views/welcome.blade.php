@@ -3,30 +3,31 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <title>YUME GATEWAY | Konsol Praktikum Blog API</title>
-    <meta name="description" content="Konsol klien REST API Laravel Sanctum untuk autentikasi, otorisasi ability token, validasi, dan manajemen blog.">
+    <title>YUME STICKER | Audio & WebP Sticker Studio API</title>
+    <meta name="description" content="Studio pembuatan dan manajemen Stiker WebP dan Audio Sticker WhatsApp berbasis Laravel Sanctum REST API.">
     {{ \Illuminate\Support\Facades\Vite::fonts() }}
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body x-data="yumeGateway()" @keydown.escape.window="closeAllModals()">
+<body x-data="yumeSticker()" @keydown.escape.window="closeAllModals()">
     <a href="#main-workspace" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 yg-key yg-key-primary">
-        Lompat ke ruang kerja utama
+        Lompat ke studio stiker
     </a>
 
     <!-- Glass Element #1 (R-10): Sticky Topbar -->
     <header class="yg-glass-bar sticky top-0 z-30">
         <div class="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
-            <a href="#main-workspace" @click="mobileTab = 'feed'" class="flex items-center gap-3 rounded-xl py-1 focus-visible:outline-offset-4">
+            <a href="#main-workspace" @click="mobileTab = 'studio'" class="flex items-center gap-3 rounded-xl py-1 focus-visible:outline-offset-4">
                 <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--yg-accent)] text-[var(--yg-accent-ink)] shadow-sm" aria-hidden="true">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M5 6l7 6 7-6" />
-                        <path d="M12 12v7" />
-                        <path d="M6 19h12" />
+                        <rect x="4" y="4" width="16" height="16" rx="4" />
+                        <path d="M9 10v4" />
+                        <path d="M12 8v8" />
+                        <path d="M15 11v2" />
                     </svg>
                 </span>
                 <span class="flex flex-col">
-                    <span class="yg-display text-base font-bold leading-tight tracking-tight sm:text-lg">YUME GATEWAY</span>
-                    <span class="text-xs text-[var(--yg-muted)]">Sanctum Blog API Console</span>
+                    <span class="yg-display text-base font-bold leading-tight tracking-tight sm:text-lg">YUME STICKER</span>
+                    <span class="text-xs text-[var(--yg-muted)]">Audio & WebP Sticker Studio</span>
                 </span>
             </a>
 
@@ -82,7 +83,6 @@
                 class="space-y-6 lg:col-span-4 lg:sticky lg:top-24"
                 :class="mobileTab === 'session' || mobileTab === 'telemetry' ? 'block' : 'hidden lg:block'"
             >
-                <!-- Auth & Session Plate -->
                 <section
                     class="yg-plate p-5 sm:p-6"
                     :class="mobileTab === 'telemetry' ? 'hidden lg:block' : 'block'"
@@ -91,10 +91,9 @@
                         <div>
                             <h2 class="yg-display text-xl font-bold">Sesi Autentikasi</h2>
                             <p class="mt-1 text-sm text-[var(--yg-muted)]">
-                                Masuk atau buat akun untuk mendapatkan Bearer token Sanctum sesuai mode izin.
+                                Masuk atau buat akun untuk menerbitkan Bearer token Sanctum sesuai mode izin stiker.
                             </p>
 
-                            <!-- Tactile Segmented Auth Switch -->
                             <div class="yg-well mt-5 grid grid-cols-2 gap-1.5 p-1.5" role="tablist" aria-label="Mode autentikasi">
                                 <button
                                     type="button"
@@ -118,7 +117,6 @@
                                 </button>
                             </div>
 
-                            <!-- Feedback Banner -->
                             <div
                                 x-show="authSuccess"
                                 x-cloak
@@ -135,7 +133,6 @@
                                 x-text="authError"
                             ></div>
 
-                            <!-- Login Form -->
                             <form x-show="authTab === 'login'" @submit.prevent="submitLogin()" class="mt-5 space-y-4" novalidate>
                                 <div>
                                     <label for="login-email" class="block text-sm font-medium">Email</label>
@@ -189,11 +186,10 @@
                                 </fieldset>
 
                                 <button type="submit" :disabled="authLoading" class="yg-key yg-key-primary w-full">
-                                    <span x-text="authLoading ? 'Memverifikasi kredensial...' : 'Masuk ke YUME GATEWAY'"></span>
+                                    <span x-text="authLoading ? 'Memverifikasi kredensial...' : 'Masuk ke YUME STICKER'"></span>
                                 </button>
                             </form>
 
-                            <!-- Register Form -->
                             <form x-show="authTab === 'register'" x-cloak @submit.prevent="submitRegister()" class="mt-5 space-y-4" novalidate>
                                 <div>
                                     <label for="reg-name" class="block text-sm font-medium">Nama Lengkap</label>
@@ -257,7 +253,6 @@
                         </div>
                     </template>
 
-                    <!-- Active Session Inspector -->
                     <template x-if="token">
                         <div class="space-y-4">
                             <div class="flex items-center gap-3.5">
@@ -306,7 +301,7 @@
                     </template>
                 </section>
 
-                <!-- Real Live API Response Inspector -->
+                <!-- Live API Response Inspector -->
                 <section
                     class="yg-plate p-5 sm:p-6"
                     :class="mobileTab === 'session' ? 'hidden lg:block' : 'block'"
@@ -326,7 +321,7 @@
 
                     <template x-if="!lastApi">
                         <p class="mt-2 text-sm text-[var(--yg-muted)]">
-                            Belum ada permintaan dikirim. Setiap aksi login, baca, tambah, ubah, atau hapus akan mencatat status HTTP dan latensinya di sini.
+                            Belum ada permintaan dikirim. Setiap aksi unggah, baca, ubah, hapus, atau kirim WA akan mencatat status HTTP dan latensinya di sini.
                         </p>
                     </template>
 
@@ -342,7 +337,7 @@
                                         class="yg-mono rounded-md px-2 py-0.5 text-xs font-semibold"
                                         :style="lastApi.ok
                                             ? 'background-color: var(--yg-ok-bg); color: var(--yg-ok);'
-                                            : (lastApi.status === 401 || lastApi.status === 403
+                                            : (lastApi.status === 401 || lastApi.status === 403 || lastApi.status === 503
                                                 ? 'background-color: var(--yg-warn-bg); color: var(--yg-warn);'
                                                 : 'background-color: var(--yg-err-bg); color: var(--yg-err);')"
                                         x-text="lastApi.status === 0 ? 'ERR' : lastApi.status"
@@ -362,21 +357,20 @@
                 </section>
             </aside>
 
-            <!-- Main Stage: Blog CRUD Workspace -->
+            <!-- Main Stage: Sticker & Audio Sticker Studio -->
             <section
-                aria-label="Ruang kerja manajemen blog"
+                aria-label="Studio Stiker YUME STICKER"
                 class="space-y-6 lg:col-span-8"
-                :class="mobileTab === 'feed' ? 'block' : 'hidden lg:block'"
+                :class="mobileTab === 'studio' ? 'block' : 'hidden lg:block'"
             >
-                <!-- Workspace Header -->
                 <div class="yg-plate p-5 sm:p-7">
                     <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                         <div>
                             <h1 class="yg-display text-2xl font-bold leading-tight sm:text-3xl">
-                                Ruang Kerja Blog API
+                                Studio Stiker & Audio Pack
                             </h1>
                             <p class="mt-1.5 max-w-2xl text-sm leading-relaxed text-[var(--yg-muted)] sm:text-base">
-                                Kelola entri blog melalui endpoint Laravel Sanctum. Uji hak akses token, kepemilikan resource, dan validasi input secara langsung.
+                                Ubah PNG, JPG, GIF, dan klip suara hingga 5 detik menjadi stiker WebP 512x512 siap pakai, lengkap dengan manajemen pack melalui REST API Sanctum.
                             </p>
                         </div>
 
@@ -386,45 +380,83 @@
                                 @click="openCreateModal()"
                                 class="yg-key yg-key-primary w-full sm:w-auto"
                             >
-                                <span>Tulis Blog Baru</span>
+                                <span>Buat Stiker Baru</span>
                             </button>
                         </div>
                     </div>
 
                     <!-- Filter & Search Controls -->
-                    <div x-show="token" x-cloak class="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
-                        <div class="yg-well inline-grid grid-cols-2 gap-1 p-1 sm:w-auto">
-                            <button
-                                type="button"
-                                @click="filterMine = false; fetchBlogs();"
-                                class="min-h-[40px] rounded-lg px-3.5 text-sm font-medium transition"
-                                :class="!filterMine ? 'bg-[var(--yg-surface)] text-[var(--yg-ink)] shadow-sm' : 'text-[var(--yg-muted)]'"
-                            >
-                                Semua Blog
-                            </button>
-                            <button
-                                type="button"
-                                @click="filterMine = true; fetchBlogs();"
-                                class="min-h-[40px] rounded-lg px-3.5 text-sm font-medium transition"
-                                :class="filterMine ? 'bg-[var(--yg-surface)] text-[var(--yg-ink)] shadow-sm' : 'text-[var(--yg-muted)]'"
-                            >
-                                Milik Saya
-                            </button>
+                    <div x-show="token" x-cloak class="mt-6 space-y-3">
+                        <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+                            <div class="yg-well inline-grid grid-cols-2 gap-1 p-1 sm:w-auto">
+                                <button
+                                    type="button"
+                                    @click="filterMine = false; fetchStickers();"
+                                    class="min-h-[40px] rounded-lg px-3.5 text-sm font-medium transition"
+                                    :class="!filterMine ? 'bg-[var(--yg-surface)] text-[var(--yg-ink)] shadow-sm' : 'text-[var(--yg-muted)]'"
+                                >
+                                    Galeri Publik
+                                </button>
+                                <button
+                                    type="button"
+                                    @click="filterMine = true; fetchStickers();"
+                                    class="min-h-[40px] rounded-lg px-3.5 text-sm font-medium transition"
+                                    :class="filterMine ? 'bg-[var(--yg-surface)] text-[var(--yg-ink)] shadow-sm' : 'text-[var(--yg-muted)]'"
+                                >
+                                    Milik Saya
+                                </button>
+                            </div>
+
+                            <form @submit.prevent="fetchStickers()" class="flex flex-1 gap-2">
+                                <label for="sticker-search" class="sr-only">Cari judul stiker, nama pack, atau pembuat</label>
+                                <input
+                                    id="sticker-search"
+                                    type="search"
+                                    x-model="searchQuery"
+                                    placeholder="Cari stiker, pack, atau pembuat..."
+                                    class="yg-well min-h-[44px] w-full flex-1 px-3.5 py-2 text-sm"
+                                >
+                                <button type="submit" class="yg-key text-sm">
+                                    Cari
+                                </button>
+                            </form>
                         </div>
 
-                        <form @submit.prevent="fetchBlogs()" class="flex flex-1 gap-2">
-                            <label for="blog-search" class="sr-only">Cari judul atau isi blog</label>
-                            <input
-                                id="blog-search"
-                                type="search"
-                                x-model="searchQuery"
-                                placeholder="Cari judul atau isi blog..."
-                                class="yg-well min-h-[44px] w-full flex-1 px-3.5 py-2 text-sm"
+                        <!-- Type Filter Pills -->
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button
+                                type="button"
+                                @click="filterType = ''; fetchStickers();"
+                                class="min-h-[36px] rounded-lg border px-3 text-xs font-semibold transition"
+                                :class="filterType === '' ? 'border-[var(--yg-accent)] bg-[var(--yg-accent)] text-[var(--yg-accent-ink)]' : 'border-[var(--yg-border)] bg-[var(--yg-well)] text-[var(--yg-muted)]'"
                             >
-                            <button type="submit" class="yg-key text-sm">
-                                Cari
+                                Semua Tipe
                             </button>
-                        </form>
+                            <button
+                                type="button"
+                                @click="filterType = 'static'; fetchStickers();"
+                                class="min-h-[36px] rounded-lg border px-3 text-xs font-semibold transition"
+                                :class="filterType === 'static' ? 'border-[var(--yg-accent)] bg-[var(--yg-accent)] text-[var(--yg-accent-ink)]' : 'border-[var(--yg-border)] bg-[var(--yg-well)] text-[var(--yg-muted)]'"
+                            >
+                                Statis
+                            </button>
+                            <button
+                                type="button"
+                                @click="filterType = 'animated'; fetchStickers();"
+                                class="min-h-[36px] rounded-lg border px-3 text-xs font-semibold transition"
+                                :class="filterType === 'animated' ? 'border-[var(--yg-accent)] bg-[var(--yg-accent)] text-[var(--yg-accent-ink)]' : 'border-[var(--yg-border)] bg-[var(--yg-well)] text-[var(--yg-muted)]'"
+                            >
+                                Animasi
+                            </button>
+                            <button
+                                type="button"
+                                @click="filterType = 'audio'; fetchStickers();"
+                                class="min-h-[36px] rounded-lg border px-3 text-xs font-semibold transition"
+                                :class="filterType === 'audio' ? 'border-[var(--yg-accent)] bg-[var(--yg-accent)] text-[var(--yg-accent-ink)]' : 'border-[var(--yg-border)] bg-[var(--yg-well)] text-[var(--yg-muted)]'"
+                            >
+                                Audio Sticker
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -432,7 +464,7 @@
                 <div x-show="!token" class="yg-plate p-6 sm:p-8">
                     <h2 class="yg-display text-xl font-bold">Autentikasi Diperlukan</h2>
                     <p class="mt-2 max-w-xl text-sm leading-relaxed text-[var(--yg-muted)]">
-                        Seluruh endpoint blog (<span class="yg-mono">/api/blogs</span> dan <span class="yg-mono">/api/blog/{id}</span>) dilindungi middleware <span class="yg-mono">auth:sanctum</span>. Masuk atau buat akun terlebih dahulu untuk melihat dan mengelola data.
+                        Seluruh endpoint studio (<span class="yg-mono">/api/stickers</span>) dilindungi middleware <span class="yg-mono">auth:sanctum</span>. Masuk atau buat akun terlebih dahulu untuk mengunggah, mengonversi, dan mengelola stiker Anda.
                     </p>
                     <div class="mt-5 flex flex-wrap gap-3">
                         <button type="button" @click="mobileTab = 'session'; authTab = 'register';" class="yg-key yg-key-primary lg:hidden">
@@ -448,23 +480,23 @@
                 </div>
 
                 <!-- State 2: Loading -->
-                <div x-show="token && blogsLoading" x-cloak class="yg-plate p-6 sm:p-8" aria-live="polite">
-                    <p class="text-sm font-medium text-[var(--yg-muted)]">Memuat daftar blog dari <span class="yg-mono">/api/blogs</span>...</p>
-                    <div class="mt-4 space-y-3" aria-hidden="true">
-                        <div class="h-16 rounded-xl bg-[var(--yg-well)]"></div>
-                        <div class="h-16 rounded-xl bg-[var(--yg-well)]"></div>
+                <div x-show="token && stickersLoading" x-cloak class="yg-plate p-6 sm:p-8" aria-live="polite">
+                    <p class="text-sm font-medium text-[var(--yg-muted)]">Memuat galeri stiker dari <span class="yg-mono">/api/stickers</span>...</p>
+                    <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2" aria-hidden="true">
+                        <div class="h-48 rounded-xl bg-[var(--yg-well)]"></div>
+                        <div class="h-48 rounded-xl bg-[var(--yg-well)]"></div>
                     </div>
                 </div>
 
                 <!-- State 3: Error -->
-                <div x-show="token && !blogsLoading && blogsError" x-cloak role="alert" class="yg-plate p-6 sm:p-8">
+                <div x-show="token && !stickersLoading && stickersError" x-cloak role="alert" class="yg-plate p-6 sm:p-8">
                     <div class="flex flex-wrap items-center gap-2">
-                        <span class="yg-mono rounded-md px-2.5 py-1 text-xs font-semibold" style="background-color: var(--yg-err-bg); color: var(--yg-err);" x-text="'HTTP ' + (blogsErrorStatus || 'ERR')"></span>
-                        <h2 class="yg-display text-lg font-bold">Gagal Memuat Data Blog</h2>
+                        <span class="yg-mono rounded-md px-2.5 py-1 text-xs font-semibold" style="background-color: var(--yg-err-bg); color: var(--yg-err);" x-text="'HTTP ' + (stickersErrorStatus || 'ERR')"></span>
+                        <h2 class="yg-display text-lg font-bold">Gagal Memuat Galeri Stiker</h2>
                     </div>
-                    <p class="mt-2 text-sm text-[var(--yg-muted)]" x-text="blogsError"></p>
+                    <p class="mt-2 text-sm text-[var(--yg-muted)]" x-text="stickersError"></p>
                     <div class="mt-5 flex flex-wrap gap-3">
-                        <button type="button" @click="fetchBlogs()" class="yg-key yg-key-primary">
+                        <button type="button" @click="fetchStickers()" class="yg-key yg-key-primary">
                             Coba Muat Ulang
                         </button>
                         <button type="button" @click="mobileTab = 'session'" class="yg-key lg:hidden">
@@ -474,75 +506,110 @@
                 </div>
 
                 <!-- State 4: Empty -->
-                <div x-show="token && !blogsLoading && !blogsError && blogs.length === 0" x-cloak class="yg-plate p-6 sm:p-8">
-                    <h2 class="yg-display text-lg font-bold" x-text="searchQuery.trim() ? 'Tidak Ada Hasil Pencarian' : 'Belum Ada Catatan Blog'"></h2>
-                    <p class="mt-2 max-w-lg text-sm text-[var(--yg-muted)]" x-text="searchQuery.trim()
-                        ? 'Tidak ditemukan blog yang cocok dengan kata kunci tersebut. Ubah kata kunci atau tampilkan semua blog.'
-                        : 'Database blog belum memiliki entri untuk filter ini. Tambahkan blog pertama Anda melalui endpoint POST /api/blogs.'"></p>
+                <div x-show="token && !stickersLoading && !stickersError && stickers.length === 0" x-cloak class="yg-plate p-6 sm:p-8">
+                    <h2 class="yg-display text-lg font-bold" x-text="searchQuery.trim() || filterType ? 'Tidak Ada Stiker yang Cocok' : 'Belum Ada Stiker'"></h2>
+                    <p class="mt-2 max-w-lg text-sm text-[var(--yg-muted)]" x-text="searchQuery.trim() || filterType
+                        ? 'Tidak ditemukan stiker sesuai filter atau kata kunci tersebut. Reset filter untuk menampilkan semua stiker.'
+                        : 'Galeri masih kosong. Unggah gambar PNG, GIF, atau kombinasikan dengan audio hingga 5 detik untuk membuat stiker pertama Anda.'"></p>
                     <div class="mt-5 flex flex-wrap gap-3">
-                        <button x-show="searchQuery.trim()" type="button" @click="searchQuery = ''; filterMine = false; fetchBlogs();" class="yg-key">
-                            Reset Pencarian
+                        <button x-show="searchQuery.trim() || filterType" type="button" @click="searchQuery = ''; filterType = ''; filterMine = false; fetchStickers();" class="yg-key">
+                            Reset Filter
                         </button>
                         <button type="button" @click="openCreateModal()" class="yg-key yg-key-primary">
-                            Tulis Blog Pertama
+                            Buat Stiker Pertama
                         </button>
                     </div>
                 </div>
 
-                <!-- Populated Blog List -->
-                <div x-show="token && !blogsLoading && !blogsError && blogs.length > 0" x-cloak class="space-y-4">
+                <!-- Populated Sticker Gallery -->
+                <div x-show="token && !stickersLoading && !stickersError && stickers.length > 0" x-cloak class="space-y-4">
                     <div class="flex items-center justify-between px-1">
                         <p class="text-sm text-[var(--yg-muted)] yg-tabular">
-                            Menampilkan <span class="font-semibold text-[var(--yg-ink)]" x-text="blogs.length"></span> entri blog
+                            Menampilkan <span class="font-semibold text-[var(--yg-ink)]" x-text="stickers.length"></span> stiker
                         </p>
-                        <button type="button" @click="fetchBlogs()" class="text-sm font-medium text-[var(--yg-accent-text)] underline underline-offset-4">
-                            Segarkan daftar
+                        <button type="button" @click="fetchStickers()" class="text-sm font-medium text-[var(--yg-accent-text)] underline underline-offset-4">
+                            Segarkan galeri
                         </button>
                     </div>
 
-                    <template x-for="blog in blogs" :key="blog.id">
-                        <article class="yg-plate p-5 sm:p-6">
-                            <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                                <div class="min-w-0 flex-1">
-                                    <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--yg-muted)]">
-                                        <span class="yg-mono yg-tabular" x-text="'#' + blog.id"></span>
-                                        <span aria-hidden="true">/</span>
-                                        <span x-text="blog.user?.name || 'Tanpa Penulis'"></span>
-                                        <span aria-hidden="true">/</span>
-                                        <span x-text="blog.date || 'Baru saja'"></span>
-                                        <span
-                                            x-show="blog.is_owner"
-                                            class="rounded-md px-2 py-0.5 text-[11px] font-semibold"
-                                            style="background-color: var(--yg-ok-bg); color: var(--yg-ok);"
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <template x-for="sticker in stickers" :key="sticker.id">
+                            <article class="yg-plate flex flex-col justify-between p-4 sm:p-5">
+                                <div>
+                                    <!-- Recessed Tactile Preview Frame -->
+                                    <div class="yg-well relative flex aspect-square items-center justify-center overflow-hidden p-4">
+                                        <img
+                                            :src="sticker.image_url"
+                                            :alt="sticker.title"
+                                            loading="lazy"
+                                            class="max-h-full max-w-full object-contain"
                                         >
-                                            Milik Anda
-                                        </span>
+                                        <span
+                                            class="yg-mono absolute left-2.5 top-2.5 rounded-md px-2 py-0.5 text-[11px] font-semibold"
+                                            :style="sticker.sticker_type === 'audio'
+                                                ? 'background-color: var(--yg-accent); color: var(--yg-accent-ink);'
+                                                : 'background-color: var(--yg-surface); color: var(--yg-ink); border: 1px solid var(--yg-border);'"
+                                            x-text="typeLabel(sticker.sticker_type)"
+                                        ></span>
                                     </div>
 
-                                    <h3 class="yg-display mt-2 text-lg font-bold leading-snug sm:text-xl" x-text="blog.title"></h3>
-                                    <p class="mt-2 line-clamp-3 max-w-2xl text-sm leading-relaxed text-[var(--yg-muted)]" x-text="blog.content"></p>
+                                    <div class="mt-3.5">
+                                        <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--yg-muted)]">
+                                            <span class="yg-mono yg-tabular" x-text="'#' + sticker.id"></span>
+                                            <span aria-hidden="true">/</span>
+                                            <span x-text="sticker.pack_name"></span>
+                                            <span
+                                                x-show="sticker.is_owner"
+                                                class="rounded-md px-2 py-0.5 text-[11px] font-semibold"
+                                                style="background-color: var(--yg-ok-bg); color: var(--yg-ok);"
+                                            >
+                                                Milik Anda
+                                            </span>
+                                        </div>
+
+                                        <h3 class="yg-display mt-1.5 text-lg font-bold leading-snug" x-text="sticker.title"></h3>
+                                        <p class="mt-0.5 text-xs text-[var(--yg-muted)]">
+                                            Oleh <span class="font-medium text-[var(--yg-ink)]" x-text="sticker.author_name"></span>
+                                            <span x-show="sticker.audio_duration_ms" class="yg-mono ml-1.5 yg-tabular" x-text="'(' + (sticker.audio_duration_ms / 1000).toFixed(1) + 's)'"></span>
+                                        </p>
+                                    </div>
                                 </div>
 
-                                <div class="flex flex-wrap items-center gap-2 sm:shrink-0 sm:flex-col sm:items-stretch">
-                                    <button type="button" @click="inspectBlog(blog)" class="yg-key flex-1 text-sm sm:flex-none">
+                                <div class="mt-4 flex flex-wrap gap-2">
+                                    <button
+                                        x-show="sticker.audio_url"
+                                        type="button"
+                                        @click="toggleCardAudio(sticker)"
+                                        class="yg-key yg-key-primary flex-1 text-xs"
+                                    >
+                                        <span x-text="playingAudioId === sticker.id ? 'Hentikan Audio' : 'Putar Audio'"></span>
+                                    </button>
+                                    <a
+                                        :href="sticker.image_url"
+                                        :download="(sticker.title || 'sticker') + '.webp'"
+                                        class="yg-key flex-1 text-xs"
+                                    >
+                                        Unduh WebP
+                                    </a>
+                                    <button type="button" @click="inspectSticker(sticker)" class="yg-key flex-1 text-xs">
                                         Detail
                                     </button>
-                                    <button type="button" @click="openEditModal(blog)" class="yg-key flex-1 text-sm sm:flex-none">
+                                    <button type="button" @click="openEditModal(sticker)" class="yg-key flex-1 text-xs">
                                         Ubah
                                     </button>
-                                    <button type="button" @click="openDeleteModal(blog)" class="yg-key flex-1 text-sm text-[var(--yg-err)] sm:flex-none">
+                                    <button type="button" @click="openDeleteModal(sticker)" class="yg-key flex-1 text-xs text-[var(--yg-err)]">
                                         Hapus
                                     </button>
                                 </div>
-                            </div>
-                        </article>
-                    </template>
+                            </article>
+                        </template>
+                    </div>
                 </div>
             </section>
         </div>
     </main>
 
-    <!-- Mobile Bottom Navigation (R-03: dedicated mobile pattern with safe area) -->
+    <!-- Mobile Bottom Navigation (R-03) -->
     <nav
         aria-label="Navigasi seluler"
         class="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--yg-border)] bg-[var(--yg-surface)] px-2 pt-1.5 lg:hidden"
@@ -551,18 +618,18 @@
         <div class="mx-auto grid max-w-md grid-cols-4 gap-1">
             <button
                 type="button"
-                @click="mobileTab = 'feed'"
+                @click="mobileTab = 'studio'"
                 class="flex min-h-[44px] flex-col items-center justify-center rounded-xl text-xs font-semibold"
-                :class="mobileTab === 'feed' ? 'bg-[var(--yg-accent)] text-[var(--yg-accent-ink)]' : 'text-[var(--yg-muted)]'"
+                :class="mobileTab === 'studio' ? 'bg-[var(--yg-accent)] text-[var(--yg-accent-ink)]' : 'text-[var(--yg-muted)]'"
             >
-                <span>Blog</span>
+                <span>Studio</span>
             </button>
             <button
                 type="button"
                 @click="openCreateModal()"
                 class="flex min-h-[44px] flex-col items-center justify-center rounded-xl text-xs font-semibold text-[var(--yg-ink)]"
             >
-                <span>Tulis</span>
+                <span>Buat</span>
             </button>
             <button
                 type="button"
@@ -583,73 +650,204 @@
         </div>
     </nav>
 
-    <!-- Glass Element #2 (R-10): Editor Modal (Create / Edit Blog) -->
+    <!-- Glass Element #2 (R-10): Create Sticker Modal -->
     <div
-        x-show="editorOpen"
+        x-show="createOpen"
         x-cloak
         class="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-3 sm:items-center sm:p-6"
         role="dialog"
         aria-modal="true"
-        aria-labelledby="editor-modal-title"
-        @click.self="editorOpen = false"
+        aria-labelledby="create-modal-title"
+        @click.self="createOpen = false"
     >
         <div class="yg-glass-sheet max-h-[90dvh] w-full max-w-lg overflow-y-auto p-5 sm:p-6">
             <div class="flex items-center justify-between gap-3">
-                <h2 id="editor-modal-title" class="yg-display text-xl font-bold" x-text="editorMode === 'edit' ? 'Ubah Blog' : 'Tulis Blog Baru'"></h2>
-                <button type="button" @click="editorOpen = false" class="yg-key text-sm" aria-label="Tutup dialog editor">
+                <h2 id="create-modal-title" class="yg-display text-xl font-bold">Buat Stiker Baru</h2>
+                <button type="button" @click="createOpen = false" class="yg-key text-sm" aria-label="Tutup dialog buat stiker">
                     Tutup
                 </button>
             </div>
 
             <div
-                x-show="editorError"
+                x-show="createError"
                 x-cloak
                 role="alert"
                 class="mt-4 rounded-xl px-3.5 py-2.5 text-sm font-medium"
                 style="background-color: var(--yg-err-bg); color: var(--yg-err);"
-                x-text="editorError"
+                x-text="createError"
             ></div>
 
-            <form @submit.prevent="submitBlog()" class="mt-4 space-y-4" novalidate>
+            <form @submit.prevent="submitCreate()" class="mt-4 space-y-4" novalidate>
                 <div>
-                    <label for="blog-title-input" class="block text-sm font-medium">Judul Blog</label>
+                    <label for="st-image" class="block text-sm font-medium">Gambar / GIF Stiker (PNG, JPG, WebP, GIF, maks 5 MB)</label>
                     <input
-                        id="blog-title-input"
-                        type="text"
-                        x-model="blogForm.title"
-                        placeholder="Minimal 3 karakter"
-                        class="yg-well mt-1.5 w-full min-h-[44px] px-3.5 py-2.5 text-sm"
+                        id="st-image"
+                        type="file"
+                        accept=".png,.jpg,.jpeg,.webp,.gif"
+                        @change="onImageSelected($event)"
+                        class="yg-well mt-1.5 w-full min-h-[44px] px-3 py-2 text-sm"
                         required
                     >
-                    <p x-show="editorErrors.title" x-cloak class="mt-1 text-xs font-medium text-[var(--yg-err)]" x-text="editorErrors.title?.[0]"></p>
+                    <p x-show="createErrors.image" x-cloak class="mt-1 text-xs font-medium text-[var(--yg-err)]" x-text="createErrors.image?.[0]"></p>
+                    <div x-show="imagePreviewUrl" x-cloak class="yg-well mt-2 flex h-32 items-center justify-center p-2">
+                        <img :src="imagePreviewUrl" alt="Pratinjau gambar stiker" class="max-h-full max-w-full object-contain">
+                    </div>
                 </div>
 
                 <div>
-                    <label for="blog-content-input" class="block text-sm font-medium">Isi Konten</label>
-                    <textarea
-                        id="blog-content-input"
-                        rows="5"
-                        x-model="blogForm.content"
-                        placeholder="Tulis isi catatan blog (minimal 5 karakter)..."
-                        class="yg-well mt-1.5 w-full px-3.5 py-2.5 text-sm leading-relaxed"
-                        required
-                    ></textarea>
-                    <p x-show="editorErrors.content" x-cloak class="mt-1 text-xs font-medium text-[var(--yg-err)]" x-text="editorErrors.content?.[0]"></p>
+                    <label for="st-audio" class="block text-sm font-medium">Audio Opsional untuk Audio Sticker (MP3, OGG, WAV, M4A, maks 5 detik)</label>
+                    <input
+                        id="st-audio"
+                        type="file"
+                        accept=".mp3,.ogg,.wav,.m4a,.webm"
+                        @change="onAudioSelected($event)"
+                        class="yg-well mt-1.5 w-full min-h-[44px] px-3 py-2 text-sm"
+                    >
+                    <p x-show="createErrors.audio" x-cloak class="mt-1 text-xs font-medium text-[var(--yg-err)]" x-text="createErrors.audio?.[0]"></p>
+                    <audio x-show="audioPreviewUrl" x-cloak :src="audioPreviewUrl" controls class="mt-2 w-full"></audio>
                 </div>
 
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                        <label for="st-title" class="block text-sm font-medium">Judul Stiker</label>
+                        <input
+                            id="st-title"
+                            type="text"
+                            x-model="createForm.title"
+                            placeholder="Contoh: Kucing Kaget"
+                            class="yg-well mt-1.5 w-full min-h-[44px] px-3.5 py-2 text-sm"
+                            required
+                        >
+                        <p x-show="createErrors.title" x-cloak class="mt-1 text-xs font-medium text-[var(--yg-err)]" x-text="createErrors.title?.[0]"></p>
+                    </div>
+
+                    <div>
+                        <label for="st-pack" class="block text-sm font-medium">Nama Pack</label>
+                        <input
+                            id="st-pack"
+                            type="text"
+                            x-model="createForm.pack_name"
+                            placeholder="Yume Pack"
+                            class="yg-well mt-1.5 w-full min-h-[44px] px-3.5 py-2 text-sm"
+                            required
+                        >
+                        <p x-show="createErrors.pack_name" x-cloak class="mt-1 text-xs font-medium text-[var(--yg-err)]" x-text="createErrors.pack_name?.[0]"></p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                        <label for="st-author" class="block text-sm font-medium">Nama Pembuat</label>
+                        <input
+                            id="st-author"
+                            type="text"
+                            x-model="createForm.author_name"
+                            placeholder="Nama pembuat pack"
+                            class="yg-well mt-1.5 w-full min-h-[44px] px-3.5 py-2 text-sm"
+                            required
+                        >
+                        <p x-show="createErrors.author_name" x-cloak class="mt-1 text-xs font-medium text-[var(--yg-err)]" x-text="createErrors.author_name?.[0]"></p>
+                    </div>
+
+                    <div>
+                        <label for="st-emojis" class="block text-sm font-medium">Tag / Kata Kunci (Opsional)</label>
+                        <input
+                            id="st-emojis"
+                            type="text"
+                            x-model="createForm.emojis"
+                            placeholder="lucu, reaksi"
+                            class="yg-well mt-1.5 w-full min-h-[44px] px-3.5 py-2 text-sm"
+                        >
+                    </div>
+                </div>
+
+                <label class="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-sm">
+                    <input type="checkbox" x-model="createForm.is_public" class="h-4 w-4 rounded">
+                    <span>Tampilkan di Galeri Publik (jika tidak dicentang, stiker bersifat privat)</span>
+                </label>
+
                 <div class="flex flex-col-reverse gap-2.5 pt-2 sm:flex-row sm:justify-end">
-                    <button type="button" @click="editorOpen = false" class="yg-key">
+                    <button type="button" @click="createOpen = false" class="yg-key">
                         Batal
                     </button>
-                    <button type="submit" :disabled="editorLoading" class="yg-key yg-key-primary">
-                        <span x-text="editorLoading ? 'Menyimpan...' : (editorMode === 'edit' ? 'Simpan Perubahan' : 'Terbitkan Blog')"></span>
+                    <button type="submit" :disabled="createLoading" class="yg-key yg-key-primary">
+                        <span x-text="createLoading ? 'Mengonversi WebP...' : 'Simpan & Konversi Stiker'"></span>
                     </button>
                 </div>
             </form>
         </div>
     </div>
 
-    <!-- Detail Modal -->
+    <!-- Edit Metadata Modal -->
+    <div
+        x-show="editOpen"
+        x-cloak
+        class="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-3 sm:items-center sm:p-6"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="edit-modal-title"
+        @click.self="editOpen = false"
+    >
+        <div class="yg-glass-sheet max-h-[90dvh] w-full max-w-lg overflow-y-auto p-5 sm:p-6">
+            <div class="flex items-center justify-between gap-3">
+                <h2 id="edit-modal-title" class="yg-display text-xl font-bold">Ubah Metadata Stiker</h2>
+                <button type="button" @click="editOpen = false" class="yg-key text-sm" aria-label="Tutup dialog ubah stiker">
+                    Tutup
+                </button>
+            </div>
+
+            <div
+                x-show="editError"
+                x-cloak
+                role="alert"
+                class="mt-4 rounded-xl px-3.5 py-2.5 text-sm font-medium"
+                style="background-color: var(--yg-err-bg); color: var(--yg-err);"
+                x-text="editError"
+            ></div>
+
+            <form @submit.prevent="submitEdit()" class="mt-4 space-y-4" novalidate>
+                <div>
+                    <label for="ed-title" class="block text-sm font-medium">Judul Stiker</label>
+                    <input id="ed-title" type="text" x-model="editForm.title" class="yg-well mt-1.5 w-full min-h-[44px] px-3.5 py-2 text-sm" required>
+                    <p x-show="editErrors.title" x-cloak class="mt-1 text-xs font-medium text-[var(--yg-err)]" x-text="editErrors.title?.[0]"></p>
+                </div>
+
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                        <label for="ed-pack" class="block text-sm font-medium">Nama Pack</label>
+                        <input id="ed-pack" type="text" x-model="editForm.pack_name" class="yg-well mt-1.5 w-full min-h-[44px] px-3.5 py-2 text-sm" required>
+                        <p x-show="editErrors.pack_name" x-cloak class="mt-1 text-xs font-medium text-[var(--yg-err)]" x-text="editErrors.pack_name?.[0]"></p>
+                    </div>
+                    <div>
+                        <label for="ed-author" class="block text-sm font-medium">Nama Pembuat</label>
+                        <input id="ed-author" type="text" x-model="editForm.author_name" class="yg-well mt-1.5 w-full min-h-[44px] px-3.5 py-2 text-sm" required>
+                        <p x-show="editErrors.author_name" x-cloak class="mt-1 text-xs font-medium text-[var(--yg-err)]" x-text="editErrors.author_name?.[0]"></p>
+                    </div>
+                </div>
+
+                <div>
+                    <label for="ed-emojis" class="block text-sm font-medium">Tag / Kata Kunci</label>
+                    <input id="ed-emojis" type="text" x-model="editForm.emojis" class="yg-well mt-1.5 w-full min-h-[44px] px-3.5 py-2 text-sm">
+                </div>
+
+                <label class="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-sm">
+                    <input type="checkbox" x-model="editForm.is_public" class="h-4 w-4 rounded">
+                    <span>Publik (dapat dilihat pengguna lain)</span>
+                </label>
+
+                <div class="flex flex-col-reverse gap-2.5 pt-2 sm:flex-row sm:justify-end">
+                    <button type="button" @click="editOpen = false" class="yg-key">
+                        Batal
+                    </button>
+                    <button type="submit" :disabled="editLoading" class="yg-key yg-key-primary">
+                        <span x-text="editLoading ? 'Menyimpan...' : 'Simpan Perubahan'"></span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Detail & Send WhatsApp Modal -->
     <div
         x-show="detailOpen"
         x-cloak
@@ -661,14 +859,14 @@
     >
         <div class="yg-glass-sheet max-h-[90dvh] w-full max-w-lg overflow-y-auto p-5 sm:p-6">
             <div class="flex items-center justify-between gap-3">
-                <h2 id="detail-modal-title" class="yg-display text-xl font-bold">Detail Blog</h2>
+                <h2 id="detail-modal-title" class="yg-display text-xl font-bold">Detail & Kirim Stiker</h2>
                 <button type="button" @click="detailOpen = false" class="yg-key text-sm" aria-label="Tutup dialog detail">
                     Tutup
                 </button>
             </div>
 
             <div x-show="detailLoading" class="mt-5 text-sm text-[var(--yg-muted)]">
-                Memuat detail dari server...
+                Memuat detail stiker dari server...
             </div>
 
             <div
@@ -680,21 +878,59 @@
                 x-text="detailError"
             ></div>
 
-            <template x-if="!detailLoading && detailBlog">
+            <template x-if="!detailLoading && detailSticker">
                 <div class="mt-5 space-y-4">
-                    <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--yg-muted)]">
-                        <span class="yg-mono yg-tabular" x-text="'ID #' + detailBlog.id"></span>
-                        <span aria-hidden="true">/</span>
-                        <span x-text="detailBlog.user?.name || 'Pemilik'"></span>
+                    <div class="yg-well flex h-48 items-center justify-center p-4">
+                        <img :src="detailSticker.image_url" :alt="detailSticker.title" class="max-h-full max-w-full object-contain">
                     </div>
-                    <h3 class="yg-display text-xl font-bold leading-snug" x-text="detailBlog.title"></h3>
-                    <div class="yg-well whitespace-pre-wrap p-4 text-sm leading-relaxed" x-text="detailBlog.content"></div>
-                    <div class="flex flex-wrap justify-end gap-2.5 pt-2">
-                        <button type="button" @click="openEditModal(detailBlog)" class="yg-key">
-                            Ubah Blog
+
+                    <div>
+                        <h3 class="yg-display text-xl font-bold" x-text="detailSticker.title"></h3>
+                        <p class="mt-1 text-xs text-[var(--yg-muted)] yg-tabular">
+                            Pack: <span class="font-semibold text-[var(--yg-ink)]" x-text="detailSticker.pack_name"></span>
+                            | Pembuat: <span class="font-semibold text-[var(--yg-ink)]" x-text="detailSticker.author_name"></span>
+                            | Ukuran: <span class="yg-mono" x-text="formatBytes(detailSticker.file_size)"></span>
+                        </p>
+                    </div>
+
+                    <audio x-show="detailSticker.audio_url" :src="detailSticker.audio_url" controls class="w-full"></audio>
+
+                    <!-- Optional WhatsApp Worker Sender -->
+                    <form @submit.prevent="sendToWhatsApp()" class="yg-well space-y-3 p-3.5">
+                        <label for="wa-phone" class="block text-xs font-semibold text-[var(--yg-muted)]">
+                            Kirim ke WhatsApp (Worker ourin-baileys)
+                        </label>
+                        <div class="flex flex-col gap-2 sm:flex-row">
+                            <input
+                                id="wa-phone"
+                                type="tel"
+                                x-model="waPhone"
+                                placeholder="081234567890"
+                                class="min-h-[44px] flex-1 rounded-xl border border-[var(--yg-border)] bg-[var(--yg-surface)] px-3 text-sm"
+                                required
+                            >
+                            <button type="submit" :disabled="waLoading" class="yg-key yg-key-primary text-sm">
+                                <span x-text="waLoading ? 'Mengirim...' : 'Kirim WA'"></span>
+                            </button>
+                        </div>
+                        <p
+                            x-show="waMessage"
+                            x-cloak
+                            class="text-xs font-medium"
+                            :style="waTone === 'ok' ? 'color: var(--yg-ok);' : (waTone === 'warn' ? 'color: var(--yg-warn);' : 'color: var(--yg-err);')"
+                            x-text="waMessage"
+                        ></p>
+                    </form>
+
+                    <div class="flex flex-wrap justify-end gap-2 pt-1">
+                        <a :href="detailSticker.image_url" :download="(detailSticker.title || 'sticker') + '.webp'" class="yg-key text-sm">
+                            Unduh WebP
+                        </a>
+                        <button type="button" @click="openEditModal(detailSticker)" class="yg-key text-sm">
+                            Ubah
                         </button>
-                        <button type="button" @click="openDeleteModal(detailBlog)" class="yg-key text-[var(--yg-err)]">
-                            Hapus Blog
+                        <button type="button" @click="openDeleteModal(detailSticker)" class="yg-key text-sm text-[var(--yg-err)]">
+                            Hapus
                         </button>
                     </div>
                 </div>
@@ -713,9 +949,9 @@
         @click.self="deleteOpen = false"
     >
         <div class="yg-glass-sheet w-full max-w-md p-5 sm:p-6">
-            <h2 id="delete-modal-title" class="yg-display text-xl font-bold">Hapus Blog Ini?</h2>
+            <h2 id="delete-modal-title" class="yg-display text-xl font-bold">Hapus Stiker Ini?</h2>
             <p class="mt-2 text-sm leading-relaxed text-[var(--yg-muted)]">
-                Entri <span class="font-semibold text-[var(--yg-ink)]" x-text="deleteTarget?.title"></span> akan dihapus permanen melalui <span class="yg-mono">DELETE /api/blog/<span x-text="deleteTarget?.id"></span></span>.
+                Stiker <span class="font-semibold text-[var(--yg-ink)]" x-text="deleteTarget?.title"></span> beserta file gambar/audionya akan dihapus permanen melalui <span class="yg-mono">DELETE /api/stickers/<span x-text="deleteTarget?.id"></span></span>.
             </p>
 
             <div

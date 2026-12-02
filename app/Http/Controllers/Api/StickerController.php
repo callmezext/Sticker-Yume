@@ -1,0 +1,213 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\SendStickerRequest;
+use App\Http\Requests\Api\StoreStickerRequest;
+use App\Http\Requests\Api\UpdateStickerRequest;
+use App\Models\Sticker;
+use App\Services\StickerMediaProcessor;
+use App\Support\StickerMetadataValidator;
+use App\Support\StickerOwnership;
+use App\Trait\EnsureOwnerTrait;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
+
+class StickerController extends Controller
+{
+    use EnsureOwnerTrait;
+
+    public function __construct(public StickerMediaProcessor $mediaProcessor) {}
+
+    public function browse(Request $request): JsonResponse
+    {
+        $userId = $request->user()->id;
+        $query = Sticker::with('user:id,name')->latest();
+
+        if ($request->boolean('mine')) {
+            $query->where('user_id', $userId);
+        } else {
+            $query->where(function ($builder) use ($userId): void {
+                $builder->where('is_public', true)
+                    ->orWhere('user_id', $userId);
+            });
+        }
+
+        $type = trim((string) $request->query('type', ''));
+        if (in_array($type, ['static', 'animated', 'audio'], true)) {
+            $query->where('sticker_type', $type);
+        }
+
+        $search = trim((string) $request->query('q', ''));
+        if ($search !== '') {
+            $query->where(function ($builder) use ($search): void {
+                $builder->where('title', 'like', "%{$search}%")
+                    ->orWhere('pack_name', 'like', "%{$search}%")
+                    ->orWhere('author_name', 'like', "%{$search}%");
+            });
+        }
+
+        $stickers = $query->get()
+            ->map(fn (Sticker $sticker): array => $this->formatSticker($sticker, $userId))
+            ->values();
+
+        return response()->json([
+            'data' => $stickers,
+        ]);
+    }
+
+    public function read(int $id, Request $request): JsonResponse
+    {
+        $sticker = Sticker::with('user:id,name')->findOrFail($id);
+
+        if (! $sticker->is_public) {
+            $this->ensureOwner($request, $sticker);
+        }
+
+        return response()->json([
+            'message' => 'Detail stiker berhasil ditampilkan',
+            'data' => $this->formatSticker($sticker, $request->user()->id),
+        ]);
+    }
+
+    public function add(StoreStickerRequest $request): JsonResponse
+    {
+        $validated = $request->validated();
+        $audioFile = $request->file('audio');
+        $hasAudio = $audioFile !== null;
+
+        $imageResult = $this->mediaProcessor->storeImage($request->file('image'), $hasAudio);
+        $audioResult = $hasAudio
+            ? $this->mediaProcessor->storeAudio($audioFile, isset($validated['audio_duration_ms']) ? (int) $validated['audio_duration_ms'] : null)
+            : null;
+
+        $sticker = Sticker::create([
+            'user_id' => $request->user()->id,
+            'title' => trim($validated['title']),
+            'pack_name' => StickerMetadataValidator::sanitizePackName($validated['pack_name']),
+            'author_name' => trim($validated['author_name']),
+            'emojis' => isset($validated['emojis']) ? trim((string) $validated['emojis']) : null,
+            'sticker_type' => $imageResult['sticker_type'],
+            'image_path' => $imageResult['path'],
+            'audio_path' => $audioResult['path'] ?? null,
+            'audio_duration_ms' => $audioResult['duration_ms'] ?? null,
+            'mime_type' => $imageResult['mime_type'],
+            'file_size' => $imageResult['file_size'],
+            'is_public' => array_key_exists('is_public', $validated) ? (bool) $validated['is_public'] : true,
+        ]);
+
+        $sticker->load('user:id,name');
+
+        return response()->json([
+            'message' => 'Stiker berhasil dibuat dan disimpan',
+            'data' => $this->formatSticker($sticker, $request->user()->id),
+        ], 201);
+    }
+
+    public function edit(int $id, UpdateStickerRequest $request): JsonResponse
+    {
+        $sticker = Sticker::findOrFail($id);
+        $this->ensureOwner($request, $sticker);
+
+        $validated = $request->validated();
+        $sticker->update([
+            'title' => trim($validated['title']),
+            'pack_name' => StickerMetadataValidator::sanitizePackName($validated['pack_name']),
+            'author_name' => trim($validated['author_name']),
+            'emojis' => isset($validated['emojis']) ? trim((string) $validated['emojis']) : null,
+            'is_public' => array_key_exists('is_public', $validated) ? (bool) $validated['is_public'] : $sticker->is_public,
+        ]);
+
+        $sticker->load('user:id,name');
+
+        return response()->json([
+            'message' => 'Metadata stiker berhasil diperbarui',
+            'data' => $this->formatSticker($sticker, $request->user()->id),
+        ]);
+    }
+
+    public function delete(int $id, Request $request): JsonResponse
+    {
+        $sticker = Sticker::findOrFail($id);
+        $this->ensureOwner($request, $sticker);
+
+        $this->mediaProcessor->deleteFiles($sticker->image_path, $sticker->audio_path);
+        $sticker->delete();
+
+        return response()->json([
+            'message' => 'Stiker berhasil dihapus',
+        ]);
+    }
+
+    public function sendWhatsApp(int $id, SendStickerRequest $request): JsonResponse
+    {
+        $sticker = Sticker::findOrFail($id);
+        $this->ensureOwner($request, $sticker);
+
+        $target = StickerMetadataValidator::normalizeWhatsAppTarget((string) $request->validated('phone'));
+        $workerUrl = (string) config('services.whatsapp_worker.url', '');
+
+        if ($workerUrl === '') {
+            return response()->json([
+                'message' => 'Worker WhatsApp (ourin-baileys) belum dikonfigurasi pada WHATSAPP_WORKER_URL. Unduh file .webp secara langsung dari studio.',
+                'target' => $target,
+            ], 503);
+        }
+
+        $response = Http::timeout(10)->post(rtrim($workerUrl, '/').'/send-sticker', [
+            'phone' => $target,
+            'sticker_id' => $sticker->id,
+            'sticker_type' => $sticker->sticker_type,
+            'pack_name' => $sticker->pack_name,
+            'author_name' => $sticker->author_name,
+            'image_url' => $sticker->imageUrl(),
+            'audio_url' => $sticker->audioUrl(),
+        ]);
+
+        if (! $response->successful()) {
+            return response()->json([
+                'message' => 'Gagal mengirim stiker melalui worker WhatsApp.',
+                'worker_status' => $response->status(),
+            ], 502);
+        }
+
+        return response()->json([
+            'message' => 'Stiker berhasil diteruskan ke worker WhatsApp.',
+            'target' => $target,
+            'sticker_id' => $sticker->id,
+        ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function formatSticker(Sticker $sticker, int $viewerId): array
+    {
+        return [
+            'id' => $sticker->id,
+            'user_id' => $sticker->user_id,
+            'title' => $sticker->title,
+            'pack_name' => $sticker->pack_name,
+            'author_name' => $sticker->author_name,
+            'emojis' => $sticker->emojis,
+            'sticker_type' => $sticker->sticker_type,
+            'image_path' => $sticker->image_path,
+            'image_url' => $sticker->imageUrl(),
+            'audio_path' => $sticker->audio_path,
+            'audio_url' => $sticker->audioUrl(),
+            'audio_duration_ms' => $sticker->audio_duration_ms,
+            'mime_type' => $sticker->mime_type,
+            'file_size' => $sticker->file_size,
+            'is_public' => $sticker->is_public,
+            'is_owner' => StickerOwnership::allows($viewerId, $sticker->user_id),
+            'date' => $sticker->created_at?->diffForHumans(),
+            'created_at' => $sticker->created_at?->toIso8601String(),
+            'user' => [
+                'id' => $sticker->user?->id,
+                'name' => $sticker->user?->name,
+            ],
+        ];
+    }
+}
