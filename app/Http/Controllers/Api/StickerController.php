@@ -168,14 +168,16 @@ class StickerController extends Controller
             ], 503);
         }
 
+        $baseUrl = $request->getSchemeAndHttpHost();
+
         $response = Http::timeout(10)->post(rtrim($workerUrl, '/').'/send-sticker', [
             'phone' => $target,
             'sticker_id' => $sticker->id,
             'sticker_type' => $sticker->sticker_type,
             'pack_name' => $sticker->pack_name,
             'author_name' => $sticker->author_name,
-            'image_url' => $sticker->imageUrl(),
-            'audio_url' => $sticker->audioUrl(),
+            'image_url' => $baseUrl.$sticker->imageUrl(),
+            'audio_url' => $sticker->audioUrl() ? $baseUrl.$sticker->audioUrl() : null,
         ]);
 
         if (! $response->successful()) {

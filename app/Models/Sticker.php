@@ -6,7 +6,6 @@ use Database\Factories\StickerFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Facades\Storage;
 
 class Sticker extends Model
 {
@@ -55,11 +54,11 @@ class Sticker extends Model
 
     public function imageUrl(): string
     {
-        return Storage::disk('public')->url($this->image_path);
+        return '/storage/'.ltrim($this->image_path, '/');
     }
 
     public function audioUrl(): ?string
     {
-        return $this->audio_path ? Storage::disk('public')->url($this->audio_path) : null;
+        return $this->audio_path ? '/storage/'.ltrim($this->audio_path, '/') : null;
     }
 }
