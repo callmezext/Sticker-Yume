@@ -9,6 +9,20 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body x-data="yumeSticker()" @keydown.escape.window="closeAllModals()">
+    <!-- Fullscreen Video Background + Neutral Scrim -->
+    <div class="pointer-events-none fixed inset-0 -z-20 overflow-hidden bg-black" aria-hidden="true">
+        <video
+            src="/media/bg.mp4"
+            autoplay
+            muted
+            loop
+            playsinline
+            preload="auto"
+            class="h-full w-full object-cover"
+        ></video>
+    </div>
+    <div class="yg-video-scrim pointer-events-none fixed inset-0 -z-10" aria-hidden="true"></div>
+
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 hs-btn hs-btn-primary">
         Lewati ke konten
     </a>
@@ -19,7 +33,7 @@
         x-cloak
         role="status"
         aria-live="polite"
-        class="fixed right-4 top-4 z-50 max-w-sm rounded-xl border border-[var(--color-line)] bg-[var(--color-bg)] px-4 py-3 text-sm font-medium shadow-lg"
+        class="hs-dock fixed right-4 top-4 z-50 max-w-sm px-4 py-3 text-sm font-medium"
     >
         <div class="flex items-start justify-between gap-3">
             <span
@@ -727,7 +741,7 @@
                 type="button"
                 @click="activeTab = 'studio'"
                 class="flex min-h-[44px] min-w-[4.2rem] flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-semibold transition"
-                :class="activeTab === 'studio' ? 'bg-[var(--color-accent)]/10 text-[var(--color-accent-text)]' : 'text-[var(--color-muted)] hover:text-[var(--color-ink)]'"
+                :class="activeTab === 'studio' ? 'bg-white/20 text-white' : 'text-[var(--color-muted)] hover:text-white'"
             >
                 <span class="wave wave-mini flex h-[14px] items-end" aria-hidden="true">
                     <i style="height:10px"></i><i style="height:5px"></i><i style="height:12px"></i><i style="height:6px"></i><i style="height:9px"></i>
@@ -739,7 +753,7 @@
                 type="button"
                 @click="activeTab = 'gallery'"
                 class="flex min-h-[44px] min-w-[4.2rem] flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-semibold transition"
-                :class="activeTab === 'gallery' ? 'bg-[var(--color-accent)]/10 text-[var(--color-accent-text)]' : 'text-[var(--color-muted)] hover:text-[var(--color-ink)]'"
+                :class="activeTab === 'gallery' ? 'bg-white/20 text-white' : 'text-[var(--color-muted)] hover:text-white'"
             >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <rect x="3" y="3" width="18" height="18" rx="3"></rect>
@@ -753,7 +767,7 @@
                 type="button"
                 @click="activeTab = 'account'"
                 class="flex min-h-[44px] min-w-[4.2rem] flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-semibold transition"
-                :class="activeTab === 'account' ? 'bg-[var(--color-accent)]/10 text-[var(--color-accent-text)]' : 'text-[var(--color-muted)] hover:text-[var(--color-ink)]'"
+                :class="activeTab === 'account' ? 'bg-white/20 text-white' : 'text-[var(--color-muted)] hover:text-white'"
             >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <circle cx="12" cy="8" r="4"></circle>
@@ -768,7 +782,7 @@
                 type="button"
                 @click="activeTab = 'admin'; fetchAdminBot();"
                 class="flex min-h-[44px] min-w-[4.2rem] flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-semibold transition"
-                :class="activeTab === 'admin' ? 'bg-[var(--color-accent)]/10 text-[var(--color-accent-text)]' : 'text-[var(--color-muted)] hover:text-[var(--color-ink)]'"
+                :class="activeTab === 'admin' ? 'bg-white/20 text-white' : 'text-[var(--color-muted)] hover:text-white'"
             >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z"></path>
