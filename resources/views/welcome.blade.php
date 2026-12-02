@@ -56,7 +56,7 @@
     </div>
 
     <!-- Centered Single-Column Container (max-w-lg = 512px) -->
-    <main id="main" class="mx-auto w-full max-w-lg px-4 pb-28 pt-10">
+    <main id="main" class="mx-auto w-full max-w-lg px-4 pb-32 pt-5 sm:pt-10">
 
         <!-- VIEW 1: BIKIN STIKER -->
         <section
@@ -74,27 +74,17 @@
                     <span class="yg-mono text-xs font-medium text-[var(--color-muted)]">YUME STICKER</span>
                 </div>
 
-                <h1 class="yg-display mt-5 text-[min(1.85rem,7.4vw)] font-semibold leading-snug tracking-tight">
+                <h1 class="yg-display mt-3 text-[min(1.65rem,6.8vw)] font-semibold leading-snug tracking-tight sm:mt-5 sm:text-[1.85rem]">
                     Unggah media, dapat stiker.
                 </h1>
-                <p class="mt-2.5 text-sm leading-relaxed text-[var(--color-muted)]">
+                <p class="mt-1.5 text-xs leading-relaxed text-[var(--color-muted)] sm:mt-2.5 sm:text-sm">
                     Pilih gambar, GIF, atau video maksimal 5 detik. Tambahkan audio atau rekam VN langsung (opsional jika video sudah bersuara).
                 </p>
             </div>
 
             <!-- Main Studio Card -->
-            <div class="hs-card mt-7 p-5">
-                <div
-                    x-show="!token"
-                    class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--color-line)] bg-[var(--color-bg)] px-3 py-2.5 text-xs"
-                >
-                    <span class="text-[var(--color-muted)]">Mode Tamu: buat &amp; unduh stiker tanpa login.</span>
-                    <button type="button" @click="activeTab = 'account'" class="font-semibold text-[var(--color-accent-text)] underline underline-offset-2">
-                        Masuk untuk simpan &amp; kirim WA
-                    </button>
-                </div>
-
-                <form @submit.prevent="submitCreate()" class="space-y-4" novalidate>
+            <div class="hs-card mt-4 p-4 sm:mt-7 sm:p-5">
+                <form @submit.prevent="submitCreate()" class="space-y-3 sm:space-y-4" novalidate>
                         <div class="flex items-baseline justify-between gap-3">
                             <label for="st-image" class="text-sm font-semibold">Gambar, GIF, atau Video (maks 5 dtk)</label>
                             <span class="text-xs text-[var(--color-muted)]">Wajib</span>
@@ -257,6 +247,16 @@
                             <span x-text="createLoading ? 'Sedang memproses...' : (token ? 'Buat & simpan stiker' : 'Buat stiker sekarang')"></span>
                         </button>
                     </form>
+
+                <div
+                    x-show="!token"
+                    class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-line)] pt-2.5 text-[11px]"
+                >
+                    <span class="text-[var(--color-muted)]">Mode Tamu: buat, unduh, &amp; kirim WA tanpa login.</span>
+                    <button type="button" @click="switchTab('account')" class="font-semibold text-white underline underline-offset-2">
+                        Masuk untuk simpan
+                    </button>
+                </div>
             </div>
 
             <!-- Guest Result Card -->
