@@ -97,6 +97,7 @@ function yumeSticker() {
         adminError: '',
         adminSuccess: '',
         adminQr: '',
+        adminQrTimer: null,
         adminStats: { total_users: 0, total_stickers: 0 },
         botForm: {
             bot_name: 'YUME WA Bot',
@@ -840,26 +841,57 @@ function yumeSticker() {
             this.notify(this.adminSuccess, 'ok');
         },
 
-        async connectAdminBot() {
-            this.adminSaving = true;
-            this.adminError = '';
-            this.adminSuccess = '';
+        async connectAdminBot(silent = false) {
+            if (!silent) {
+                this.adminSaving = true;
+                this.adminError = '';
+                this.adminSuccess = '';
+            }
             const res = await this.apiRequest('POST', '/api/admin/bot/connect');
-            this.adminSaving = false;
+            if (!silent) {
+                this.adminSaving = false;
+            }
 
             if (!res.ok) {
                 if (res.data?.data) {
                     this.botForm = { ...this.botForm, ...res.data.data };
                 }
+                this.stopAdminQrPolling();
                 this.adminError = res.data?.message || 'Gagal menghubungkan ke worker WhatsApp.';
                 return;
             }
             this.botForm = { ...this.botForm, ...res.data.data };
             this.adminQr = res.data?.qr || '';
-            this.adminSuccess = this.adminQr
-                ? 'Scan QR Code di bawah ini menggunakan WhatsApp (Perangkat Tertaut).'
-                : (res.data?.message || 'Terhubung ke worker WhatsApp.');
-            this.notify(this.adminSuccess, 'ok');
+            if (this.adminQr) {
+                this.adminSuccess = 'Scan QR Code di bawah ini menggunakan WhatsApp (Perangkat Tertaut).';
+                this.startAdminQrPolling();
+            } else {
+                this.stopAdminQrPolling();
+                this.adminSuccess = res.data?.message || 'Bot WhatsApp terhubung.';
+                if (!silent) {
+                    this.notify(this.adminSuccess, 'ok');
+                }
+            }
+        },
+
+        startAdminQrPolling() {
+            if (this.adminQrTimer) {
+                return;
+            }
+            this.adminQrTimer = setInterval(() => {
+                if (this.activeTab === 'admin' && this.adminQr) {
+                    this.connectAdminBot(true);
+                } else {
+                    this.stopAdminQrPolling();
+                }
+            }, 3500);
+        },
+
+        stopAdminQrPolling() {
+            if (this.adminQrTimer) {
+                clearInterval(this.adminQrTimer);
+                this.adminQrTimer = null;
+            }
         },
 
         openEditModal(sticker) {

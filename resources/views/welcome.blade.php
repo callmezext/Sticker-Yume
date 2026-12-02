@@ -538,22 +538,31 @@
             </div>
 
             <div class="hs-card p-5 space-y-4">
-                <div class="flex items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <p class="text-sm font-semibold">Status Bot WhatsApp</p>
                         <p class="text-xs text-[var(--color-muted)]">
                             Status koneksi: <span class="yg-mono font-semibold text-[var(--color-ink)]" x-text="botForm.connection_status"></span>
                         </p>
                     </div>
-                    <button
-                        type="button"
-                        @click="toggleAdminBot()"
-                        :disabled="adminSaving"
-                        class="hs-btn text-xs"
-                        :class="botForm.bot_enabled ? 'hs-btn-primary' : ''"
-                    >
-                        <span x-text="botForm.bot_enabled ? 'Bot Aktif (Matikan)' : 'Bot Mati (Nyalakan)'"></span>
-                    </button>
+                    <div class="flex gap-2">
+                        <button
+                            type="button"
+                            @click="connectAdminBot()"
+                            :disabled="adminSaving"
+                            class="hs-btn hs-btn-primary text-xs"
+                        >
+                            <span x-text="botForm.connection_status === 'connected' ? 'Terhubung' : 'Scan QR Login Bot WA'"></span>
+                        </button>
+                        <button
+                            type="button"
+                            @click="toggleAdminBot()"
+                            :disabled="adminSaving"
+                            class="hs-btn text-xs"
+                        >
+                            <span x-text="botForm.bot_enabled ? 'Matikan Bot' : 'Nyalakan Bot'"></span>
+                        </button>
+                    </div>
                 </div>
 
                 <div x-show="adminSuccess" x-cloak class="rounded-lg px-3 py-2 text-xs font-medium" style="background-color: var(--color-ok-bg); color: var(--color-ok-text);" x-text="adminSuccess"></div>

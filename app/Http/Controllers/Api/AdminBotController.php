@@ -65,19 +65,14 @@ class AdminBotController extends Controller
     {
         $setting = BotSetting::current();
 
-        if (! $setting->bot_enabled) {
-            return response()->json([
-                'message' => 'Nyalakan status bot terlebih dahulu sebelum menghubungkan worker.',
-                'data' => $this->formatSetting($setting),
-            ], 422);
-        }
+        $workerUrl = trim((string) ($setting->worker_url ?: config('services.whatsapp_worker.url') ?: 'http://127.0.0.1:4010'));
 
-        $workerUrl = trim((string) $setting->worker_url);
-        if ($workerUrl === '') {
-            return response()->json([
-                'message' => 'Isi URL Worker (ourin-baileys) terlebih dahulu di pengaturan bot.',
-                'data' => $this->formatSetting($setting),
-            ], 422);
+        if (! $setting->bot_enabled || $setting->worker_url !== $workerUrl) {
+            $setting->update([
+                'bot_enabled' => true,
+                'worker_url' => $workerUrl,
+            ]);
+            $setting->refresh();
         }
 
         try {
@@ -87,12 +82,13 @@ class AdminBotController extends Controller
                 $status = is_string($body['status'] ?? null) ? $body['status'] : 'connected';
                 $setting->update([
                     'connection_status' => $status,
-                    'last_connected_at' => now(),
+                    'last_connected_at' => $status === 'connected' ? now() : $setting->last_connected_at,
                 ]);
 
                 return response()->json([
-                    'message' => 'Terhubung dengan worker ourin-baileys.',
+                    'message' => isset($body['qr']) && $body['qr'] ? 'Scan QR Code dengan WhatsApp di HP Anda.' : 'Terhubung dengan worker WhatsApp.',
                     'qr' => $body['qr'] ?? null,
+                    'user' => $body['user'] ?? null,
                     'data' => $this->formatSetting($setting->fresh()),
                 ]);
             }
@@ -107,7 +103,7 @@ class AdminBotController extends Controller
             $setting->update(['connection_status' => 'unreachable']);
 
             return response()->json([
-                'message' => 'Tidak dapat menjangkau worker di '.$workerUrl.'. Pastikan service ourin-baileys sedang berjalan.',
+                'message' => 'Tidak dapat menjangkau worker di '.$workerUrl.'. Pastikan service wa-worker sedang berjalan.',
                 'data' => $this->formatSetting($setting->fresh()),
             ], 502);
         }
