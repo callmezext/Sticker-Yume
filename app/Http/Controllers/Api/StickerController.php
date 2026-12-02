@@ -24,6 +24,39 @@ class StickerController extends Controller
 
     public function __construct(public StickerMediaProcessor $mediaProcessor) {}
 
+    public function browsePublic(Request $request): JsonResponse
+    {
+        if (! BotSetting::current()->allow_public_gallery) {
+            return response()->json(['data' => []]);
+        }
+
+        $query = Sticker::with('user:id,name')
+            ->where('is_public', true)
+            ->latest();
+
+        $this->applyStickerFilters($query, $request);
+
+        $stickers = $query->get()
+            ->map(fn (Sticker $sticker): array => $this->formatSticker($sticker, 0))
+            ->values();
+
+        return response()->json([
+            'data' => $stickers,
+        ]);
+    }
+
+    public function readPublic(int $id): JsonResponse
+    {
+        $sticker = Sticker::with('user:id,name')
+            ->where('is_public', true)
+            ->findOrFail($id);
+
+        return response()->json([
+            'message' => 'Detail stiker berhasil ditampilkan',
+            'data' => $this->formatSticker($sticker, 0),
+        ]);
+    }
+
     public function browse(Request $request): JsonResponse
     {
         $userId = $request->user()->id;
@@ -38,6 +71,19 @@ class StickerController extends Controller
             });
         }
 
+        $this->applyStickerFilters($query, $request);
+
+        $stickers = $query->get()
+            ->map(fn (Sticker $sticker): array => $this->formatSticker($sticker, $userId))
+            ->values();
+
+        return response()->json([
+            'data' => $stickers,
+        ]);
+    }
+
+    private function applyStickerFilters($query, Request $request): void
+    {
         $type = trim((string) $request->query('type', ''));
         if (in_array($type, ['static', 'animated', 'audio'], true)) {
             $query->where('sticker_type', $type);
@@ -51,14 +97,6 @@ class StickerController extends Controller
                     ->orWhere('author_name', 'like', "%{$search}%");
             });
         }
-
-        $stickers = $query->get()
-            ->map(fn (Sticker $sticker): array => $this->formatSticker($sticker, $userId))
-            ->values();
-
-        return response()->json([
-            'data' => $stickers,
-        ]);
     }
 
     public function read(int $id, Request $request): JsonResponse
@@ -92,6 +130,8 @@ class StickerController extends Controller
                 'mime_type' => $imageResult['mime_type'],
                 'file_size' => $imageResult['file_size'],
                 'audio_duration_ms' => $audioResult['duration_ms'] ?? null,
+                'image_path' => $imageResult['path'],
+                'audio_path' => $audioResult['path'] ?? null,
                 'image_url' => Storage::url($imageResult['path']),
                 'audio_url' => isset($audioResult['path']) ? Storage::url($audioResult['path']) : null,
             ],
@@ -194,6 +234,105 @@ class StickerController extends Controller
         $target = $rawPhone !== ''
             ? StickerMetadataValidator::normalizeWhatsAppTarget($rawPhone)
             : $linkedJid;
+
+        return $this->dispatchStickerToWorker(
+            $request,
+            $rawPhone !== '' ? $target : null,
+            $rawPhone === '' ? $linkedJid : null,
+            $target,
+            $sticker->image_path,
+            $sticker->audio_path,
+            $sticker->sticker_type,
+            $sticker->pack_name,
+            $sticker->author_name,
+            $sticker->emojis ?? [],
+            $sticker->id
+        );
+    }
+
+    public function sendPublicWhatsApp(int $id, Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'phone' => ['required', 'string', 'regex:/^(?:\+?62|0)8[0-9]{8,13}$/'],
+        ], [
+            'phone.required' => 'Nomor WhatsApp tujuan wajib diisi.',
+            'phone.regex' => 'Format nomor WhatsApp harus diawali 08 atau 628.',
+        ]);
+
+        $sticker = Sticker::where('is_public', true)->findOrFail($id);
+        $target = StickerMetadataValidator::normalizeWhatsAppTarget((string) $validated['phone']);
+
+        return $this->dispatchStickerToWorker(
+            $request,
+            $target,
+            null,
+            $target,
+            $sticker->image_path,
+            $sticker->audio_path,
+            $sticker->sticker_type,
+            $sticker->pack_name,
+            $sticker->author_name,
+            $sticker->emojis ?? [],
+            $sticker->id
+        );
+    }
+
+    public function sendGuestWhatsApp(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'phone' => ['required', 'string', 'regex:/^(?:\+?62|0)8[0-9]{8,13}$/'],
+            'image_path' => ['required', 'string', 'max:255'],
+            'audio_path' => ['nullable', 'string', 'max:255'],
+            'sticker_type' => ['nullable', 'string', 'in:static,animated,audio'],
+            'pack_name' => ['nullable', 'string', 'max:80'],
+            'author_name' => ['nullable', 'string', 'max:80'],
+        ], [
+            'phone.required' => 'Nomor WhatsApp tujuan wajib diisi.',
+            'phone.regex' => 'Format nomor WhatsApp harus diawali 08 atau 628.',
+        ]);
+
+        $imagePath = ltrim((string) $validated['image_path'], '/');
+        $audioPath = isset($validated['audio_path']) ? ltrim((string) $validated['audio_path'], '/') : null;
+        if (str_contains($imagePath, '..') || ! str_starts_with($imagePath, 'stickers/images/')) {
+            return response()->json(['message' => 'Path gambar tidak valid.'], 422);
+        }
+        if ($audioPath !== null && (str_contains($audioPath, '..') || ! str_starts_with($audioPath, 'stickers/audio/'))) {
+            return response()->json(['message' => 'Path audio tidak valid.'], 422);
+        }
+
+        $target = StickerMetadataValidator::normalizeWhatsAppTarget((string) $validated['phone']);
+
+        return $this->dispatchStickerToWorker(
+            $request,
+            $target,
+            null,
+            $target,
+            $imagePath,
+            $audioPath,
+            (string) ($validated['sticker_type'] ?? ($audioPath ? 'audio' : 'static')),
+            (string) ($validated['pack_name'] ?? 'Yume Pack'),
+            (string) ($validated['author_name'] ?? 'YUME STICKER'),
+            [],
+            null
+        );
+    }
+
+    /**
+     * @param  array<int, string>|string|null  $emojis
+     */
+    private function dispatchStickerToWorker(
+        Request $request,
+        ?string $phone,
+        ?string $jid,
+        ?string $target,
+        string $imagePath,
+        ?string $audioPath,
+        string $stickerType,
+        string $packName,
+        string $authorName,
+        array|string|null $emojis,
+        ?int $stickerId
+    ): JsonResponse {
         $botSetting = BotSetting::current();
 
         if (! $botSetting->bot_enabled) {
@@ -214,23 +353,23 @@ class StickerController extends Controller
 
         $baseUrl = $request->getSchemeAndHttpHost();
         $disk = Storage::disk('public');
-        $imageBase64 = $disk->exists($sticker->image_path)
-            ? base64_encode((string) $disk->get($sticker->image_path))
+        $imageBase64 = $disk->exists($imagePath)
+            ? base64_encode((string) $disk->get($imagePath))
             : null;
-        $audioBase64 = ($sticker->audio_path && $disk->exists($sticker->audio_path))
-            ? base64_encode((string) $disk->get($sticker->audio_path))
+        $audioBase64 = ($audioPath && $disk->exists($audioPath))
+            ? base64_encode((string) $disk->get($audioPath))
             : null;
 
         $response = Http::timeout(20)->post(rtrim($workerUrl, '/').'/send-sticker', [
-            'phone' => $rawPhone !== '' ? $target : null,
-            'jid' => $rawPhone === '' ? $linkedJid : null,
-            'sticker_id' => $sticker->id,
-            'sticker_type' => $sticker->sticker_type,
-            'pack_name' => $sticker->pack_name,
-            'author_name' => $sticker->author_name,
-            'emojis' => $sticker->emojis ?? [],
-            'image_url' => $baseUrl.$sticker->imageUrl(),
-            'audio_url' => $sticker->audioUrl() ? $baseUrl.$sticker->audioUrl() : null,
+            'phone' => $phone,
+            'jid' => $jid,
+            'sticker_id' => $stickerId,
+            'sticker_type' => $stickerType,
+            'pack_name' => $packName,
+            'author_name' => $authorName,
+            'emojis' => $emojis ?? [],
+            'image_url' => $baseUrl.Storage::url($imagePath),
+            'audio_url' => $audioPath ? $baseUrl.Storage::url($audioPath) : null,
             'image_base64' => $imageBase64,
             'audio_base64' => $audioBase64,
         ]);
@@ -249,7 +388,7 @@ class StickerController extends Controller
         return response()->json([
             'message' => 'Stiker berhasil diteruskan ke worker WhatsApp.',
             'target' => $target,
-            'sticker_id' => $sticker->id,
+            'sticker_id' => $stickerId,
         ]);
     }
 

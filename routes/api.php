@@ -13,6 +13,10 @@ Route::post('auth/firebase', [AuthController::class, 'firebaseLogin']);
 Route::post('auth/otp/request', [AuthController::class, 'requestOtp']);
 Route::post('auth/otp/verify', [AuthController::class, 'verifyOtp']);
 Route::post('studio/guest', [StickerController::class, 'createGuest']);
+Route::post('studio/guest/send-whatsapp', [StickerController::class, 'sendGuestWhatsApp']);
+Route::get('gallery/public', [StickerController::class, 'browsePublic']);
+Route::get('gallery/public/{id}', [StickerController::class, 'readPublic']);
+Route::post('gallery/public/{id}/send-whatsapp', [StickerController::class, 'sendPublicWhatsApp']);
 
 // Internal WA worker bridge endpoints
 Route::post('wa-worker/link', [WhatsAppBridgeController::class, 'linkFromWorker']);

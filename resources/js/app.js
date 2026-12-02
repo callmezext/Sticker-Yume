@@ -258,6 +258,8 @@ function yumeSticker() {
                 if (this.activeTab === 'admin' && this.isAdmin()) {
                     this.fetchAdminBot();
                 }
+            } else {
+                this.fetchStickers();
             }
         },
 
@@ -708,15 +710,12 @@ function yumeSticker() {
         },
 
         async fetchStickers() {
-            if (!this.token) {
-                return;
-            }
             this.stickersLoading = true;
             this.stickersError = '';
             this.stickersErrorStatus = null;
 
             const params = new URLSearchParams();
-            if (this.filterMine) {
+            if (this.token && this.filterMine) {
                 params.set('mine', '1');
             }
             if (this.filterType) {
@@ -726,7 +725,8 @@ function yumeSticker() {
                 params.set('q', this.searchQuery.trim());
             }
             const qs = params.toString();
-            const path = qs ? `/api/stickers?${qs}` : '/api/stickers';
+            const baseEndpoint = this.token ? '/api/stickers' : '/api/gallery/public';
+            const path = qs ? `${baseEndpoint}?${qs}` : baseEndpoint;
 
             const res = await this.apiRequest('GET', path);
             this.stickersLoading = false;
@@ -1119,7 +1119,8 @@ function yumeSticker() {
             this.detailError = '';
             this.detailSticker = sticker;
 
-            const res = await this.apiRequest('GET', `/api/stickers/${sticker.id}`);
+            const detailPath = this.token ? `/api/stickers/${sticker.id}` : `/api/gallery/public/${sticker.id}`;
+            const res = await this.apiRequest('GET', detailPath);
 
             if (!res.ok) {
                 if (!this.detailSticker) {
@@ -1150,9 +1151,24 @@ function yumeSticker() {
             this.sendErrors = {};
             this.sendSuccess = '';
 
-            const res = await this.apiRequest('POST', `/api/stickers/${this.sendTarget.id}/send-whatsapp`, {
-                phone: this.sendPhone,
-            });
+            let res;
+            if (this.sendTarget.guest) {
+                res = await this.apiRequest('POST', '/api/studio/guest/send-whatsapp', {
+                    phone: this.sendPhone,
+                    image_path: this.sendTarget.image_path,
+                    audio_path: this.sendTarget.audio_path,
+                    sticker_type: this.sendTarget.sticker_type,
+                    pack_name: this.sendTarget.pack_name,
+                    author_name: this.sendTarget.author_name,
+                });
+            } else {
+                const sendPath = this.token
+                    ? `/api/stickers/${this.sendTarget.id}/send-whatsapp`
+                    : `/api/gallery/public/${this.sendTarget.id}/send-whatsapp`;
+                res = await this.apiRequest('POST', sendPath, {
+                    phone: this.sendPhone,
+                });
+            }
             this.sendLoading = false;
 
             if (!res.ok) {

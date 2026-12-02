@@ -280,7 +280,7 @@
                 </div>
                 <div class="flex flex-wrap gap-2">
                     <a :href="guestResult?.image_url" :download="(guestResult?.title || 'sticker') + '.webp'" class="hs-btn hs-btn-primary flex-1 text-xs">Unduh .webp</a>
-                    <button type="button" @click="activeTab = 'account'" class="hs-btn flex-1 text-xs">Masuk &amp; Kirim WA</button>
+                    <button type="button" @click="openSendModal(guestResult)" class="hs-btn flex-1 text-xs">Kirim ke WA</button>
                 </div>
             </div>
 
@@ -304,7 +304,7 @@
             </div>
 
             <!-- Latest Gallery Strip -->
-            <div x-show="token && stickers.length > 0" x-cloak class="hs-card mt-6 p-5">
+            <div x-show="stickers.length > 0" x-cloak class="hs-card mt-6 p-5">
                 <div class="flex items-center justify-between gap-2">
                     <h2 class="text-sm font-semibold">Koleksi terbaru (<span class="yg-tabular" x-text="stickers.length"></span>)</h2>
                     <button type="button" @click="activeTab = 'gallery'" class="text-xs font-semibold text-[var(--color-accent-text)] underline underline-offset-2">
@@ -334,8 +334,8 @@
                 <p class="mt-1.5 text-sm text-[var(--color-muted)]" x-text="t('gallery_sub')">Putar audio, unduh .webp, ubah metadata, atau kirim ke WhatsApp.</p>
             </div>
 
-            <div x-show="token" class="hs-card p-4 space-y-3">
-                <div class="flex gap-2">
+            <div class="hs-card p-4 space-y-3">
+                <div x-show="token" class="flex gap-2">
                     <button
                         type="button"
                         @click="filterMine = false; fetchStickers();"
@@ -373,30 +373,25 @@
                 </div>
             </div>
 
-            <div x-show="!token" class="hs-card p-5">
-                <p class="text-sm text-[var(--color-muted)]">Masuk terlebih dahulu untuk melihat dan mengelola koleksi stiker.</p>
-                <button type="button" @click="activeTab = 'account'" class="hs-btn hs-btn-primary mt-3 w-full">Masuk sekarang</button>
+            <div x-show="stickersLoading" x-cloak class="hs-card p-5">
+                <p class="text-sm text-[var(--color-muted)]">Memuat galeri stiker...</p>
             </div>
 
-            <div x-show="token && stickersLoading" x-cloak class="hs-card p-5">
-                <p class="text-sm text-[var(--color-muted)]">Memuat galeri dari <span class="yg-mono">/api/stickers</span>...</p>
-            </div>
-
-            <div x-show="token && !stickersLoading && stickersError" x-cloak role="alert" class="hs-card p-5">
+            <div x-show="!stickersLoading && stickersError" x-cloak role="alert" class="hs-card p-5">
                 <p class="text-sm font-medium text-[var(--color-danger)]" x-text="'HTTP ' + (stickersErrorStatus || 'ERR') + ': ' + stickersError"></p>
                 <button type="button" @click="fetchStickers()" class="hs-btn hs-btn-primary mt-3">Muat ulang</button>
             </div>
 
-            <div x-show="token && !stickersLoading && !stickersError && stickers.length === 0" x-cloak class="hs-card p-5">
+            <div x-show="!stickersLoading && !stickersError && stickers.length === 0" x-cloak class="hs-card p-5">
                 <p class="text-sm font-semibold">Belum ada stiker</p>
                 <p class="mt-1 text-xs text-[var(--color-muted)]">Buat stiker pertama Anda di tab Bikin stiker.</p>
                 <div class="mt-3 flex gap-2">
                     <button x-show="searchQuery.trim() || filterType" type="button" @click="searchQuery = ''; filterType = ''; filterMine = false; fetchStickers();" class="hs-btn text-xs">Reset filter</button>
-                    <button type="button" @click="activeTab = 'studio'" class="hs-btn hs-btn-primary text-xs">Bikin stiker</button>
+                    <button type="button" @click="switchTab('studio')" class="hs-btn hs-btn-primary text-xs">Bikin stiker</button>
                 </div>
             </div>
 
-            <div x-show="token && !stickersLoading && !stickersError && stickers.length > 0" x-cloak class="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
+            <div x-show="!stickersLoading && !stickersError && stickers.length > 0" x-cloak class="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
                 <template x-for="sticker in stickers" :key="sticker.id">
                     <article
                         @click="inspectSticker(sticker)"
@@ -1000,7 +995,7 @@
                         <button type="button" @click="openSendModal(detailSticker)" class="hs-btn text-xs">Kirim WA</button>
                         <a :href="detailSticker.image_url" :download="detailSticker.title + '.webp'" class="hs-btn text-xs">Unduh .webp</a>
                     </div>
-                    <div class="grid grid-cols-2 gap-2 border-t border-[var(--color-line)] pt-2">
+                    <div x-show="token && detailSticker.is_owner" class="grid grid-cols-2 gap-2 border-t border-[var(--color-line)] pt-2">
                         <button type="button" @click="openEditModal(detailSticker)" class="hs-btn text-xs">Ubah Metadata</button>
                         <button type="button" @click="openDeleteModal(detailSticker)" class="hs-btn text-xs text-[var(--color-danger)]">Hapus</button>
                     </div>

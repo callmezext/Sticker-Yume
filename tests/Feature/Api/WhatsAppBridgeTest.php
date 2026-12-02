@@ -148,3 +148,42 @@ it('dapat mendaftar dengan email, kode otp email, dan password saja', function (
         ->assertJsonPath('user.email', 'baru@yume.tech')
         ->assertJsonPath('user.name', 'baru');
 });
+
+it('mengizinkan tamu melihat galeri publik dan mengirim stiker publik ke whatsapp tanpa login', function (): void {
+    Storage::fake('public');
+    Storage::disk('public')->put('stickers/images/pub.webp', 'webp-bytes');
+
+    $owner = User::factory()->create();
+    $publicSticker = Sticker::factory()->create([
+        'user_id' => $owner->id,
+        'share_code' => 'STK-PUB001',
+        'title' => 'Publik',
+        'image_path' => 'stickers/images/pub.webp',
+        'is_public' => true,
+    ]);
+    Sticker::factory()->create([
+        'user_id' => $owner->id,
+        'title' => 'Privat',
+        'is_public' => false,
+    ]);
+
+    BotSetting::current()->update([
+        'bot_enabled' => true,
+        'allow_public_gallery' => true,
+        'worker_url' => 'http://127.0.0.1:4010',
+    ]);
+
+    $this->getJson('/api/gallery/public')
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.title', 'Publik');
+
+    Http::fake([
+        'http://127.0.0.1:4010/send-sticker' => Http::response(['ok' => true], 200),
+    ]);
+
+    $this->postJson("/api/gallery/public/{$publicSticker->id}/send-whatsapp", [
+        'phone' => '085704625364',
+    ])->assertOk()
+        ->assertJsonPath('target', '6285704625364');
+});
