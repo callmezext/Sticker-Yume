@@ -16,6 +16,7 @@ const STORAGE_KEYS = {
     mode: 'yume_sticker_mode',
     user: 'yume_sticker_user',
     abilities: 'yume_sticker_abilities',
+    activeTab: 'yume_sticker_active_tab',
 };
 
 function yumeSticker() {
@@ -172,8 +173,29 @@ function yumeSticker() {
                 this.abilities = [];
             }
 
+            const validTabs = ['studio', 'gallery', 'account', 'admin'];
+            const hashTab = window.location.hash.replace('#', '');
+            const savedTab = localStorage.getItem(STORAGE_KEYS.activeTab);
+            const initialTab = validTabs.includes(hashTab)
+                ? hashTab
+                : (validTabs.includes(savedTab) ? savedTab : 'studio');
+            this.activeTab = (initialTab === 'admin' && !this.isAdmin()) ? 'studio' : initialTab;
+
+            this.$watch('activeTab', (tab) => {
+                if (!validTabs.includes(tab)) {
+                    return;
+                }
+                localStorage.setItem(STORAGE_KEYS.activeTab, tab);
+                if (window.location.hash !== `#${tab}`) {
+                    history.replaceState(null, '', `#${tab}`);
+                }
+            });
+
             if (this.token) {
                 this.refreshProfileAndStickers();
+                if (this.activeTab === 'admin' && this.isAdmin()) {
+                    this.fetchAdminBot();
+                }
             }
         },
 
