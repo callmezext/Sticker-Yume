@@ -74,6 +74,9 @@ Otorisasi diterapkan dalam dua lapis:
    - `delete`: `['stickers:read', 'stickers:delete']`
    - `manage`: `['stickers:read', 'stickers:create', 'stickers:update', 'stickers:delete', 'stickers:send']`
    - Token tanpa ability yang dipersyaratkan pada endpoint otomatis ditolak dengan HTTP `403 Forbidden`.
+2. **Lapis Kepemilikan Resource (`app/Trait/EnsureOwnerTrait.php` dan `app/Support/StickerOwnership.php`):**
+   - Operasi `edit`, `delete`, `sendWhatsApp`, serta `read` pada stiker privat (`is_public = false`) memanggil `$this->ensureOwner($request, $sticker)`.
+   - Jika `$sticker->user_id !== $request->user()->id`, sistem mengembalikan HTTP `403 Forbidden`.
 3. **Lapis Role Admin (`app/Http/Middleware/EnsureAdminMiddleware.php` & `app/Support/UserRoleResolver.php`):**
    - Akun `gunturafandy5@gmail.com` otomatis mendapatkan `role = 'admin'`, sedangkan akun lain mendapatkan `role = 'user'`.
    - Seluruh endpoint `/api/admin/bot*` dilindungi middleware `admin`; user biasa yang mencoba mengaksesnya akan ditolak dengan HTTP `403 Forbidden`.
