@@ -126,6 +126,12 @@ app.post('/send-sticker', async (req, res) => {
     }
 
     if (!sock || connectionStatus !== 'connected') {
+        if (fs.existsSync(path.join(SESSION_DIR, 'creds.json'))) {
+            await ensureSocket();
+        }
+    }
+
+    if (!sock || connectionStatus !== 'connected') {
         return res.status(503).json({
             message: 'WhatsApp belum terhubung. Scan QR di Dashboard Admin terlebih dahulu.',
             status: connectionStatus,
@@ -181,5 +187,8 @@ app.post('/send-sticker', async (req, res) => {
 });
 
 app.listen(PORT, '127.0.0.1', () => {
-    console.log(`YUME WA Worker (ourin-baileys) listening on http://127.0.0.1:${PORT}`);
+    console.log(`YUME WA Worker (@whiskeysockets/baileys) listening on http://127.0.0.1:${PORT}`);
+    if (fs.existsSync(path.join(SESSION_DIR, 'creds.json'))) {
+        ensureSocket().catch(() => {});
+    }
 });

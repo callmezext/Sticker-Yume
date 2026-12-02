@@ -177,6 +177,13 @@ class StickerController extends Controller
         $audioBase64 = ($sticker->audio_path && $disk->exists($sticker->audio_path))
             ? base64_encode((string) $disk->get($sticker->audio_path))
             : null;
+        $disk = \Illuminate\Support\Facades\Storage::disk('public');
+        $imageBase64 = $disk->exists($sticker->image_path)
+            ? base64_encode((string) $disk->get($sticker->image_path))
+            : null;
+        $audioBase64 = ($sticker->audio_path && $disk->exists($sticker->audio_path))
+            ? base64_encode((string) $disk->get($sticker->audio_path))
+            : null;
 
         $response = Http::timeout(20)->post(rtrim($workerUrl, '/').'/send-sticker', [
             'phone' => $target,
@@ -191,8 +198,12 @@ class StickerController extends Controller
         ]);
 
         if (! $response->successful()) {
+            $workerMessage = $response->json('message');
+
             return response()->json([
-                'message' => 'Gagal mengirim stiker melalui worker WhatsApp.',
+                'message' => is_string($workerMessage) && $workerMessage !== ''
+                    ? $workerMessage
+                    : 'Gagal mengirim stiker melalui worker WhatsApp.',
                 'worker_status' => $response->status(),
             ], 502);
         }
