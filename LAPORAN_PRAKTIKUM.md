@@ -46,6 +46,9 @@ Seluruh 6 syarat wajib praktikum terpenuhi:
 | `PUT` | `/api/stickers/{id}` | `auth:sanctum`, `abilities:stickers:update` | Memperbarui metadata stiker (khusus pemilik) |
 | `DELETE` | `/api/stickers/{id}` | `auth:sanctum`, `abilities:stickers:delete` | Menghapus stiker beserta file medianya (khusus pemilik) |
 | `POST` | `/api/stickers/{id}/send-whatsapp` | `auth:sanctum`, `abilities:stickers:send` | Meneruskan stiker ke worker WhatsApp `ourin-baileys` (khusus pemilik) |
+| `POST` | `/api/whatsapp/link-code` | `auth:sanctum` | Membuat kode penautan permanen WhatsApp (`LINK YUME-...`) dan tautan `wa.me` |
+| `POST` | `/api/wa-worker/link` | Worker Bridge | Menyimpan `whatsapp_jid` pengguna saat user mengirim pesan `LINK <kode>` ke bot |
+| `GET` | `/api/wa-worker/sticker/{code}` | Worker Bridge | Mengambil data stiker berdasarkan `share_code` untuk perintah `AMBIL <kode>` |
 | `GET` | `/api/admin/bot` | `auth:sanctum`, `admin` | Status & statistik bot WhatsApp (khusus `role: admin`) |
 | `PUT` | `/api/admin/bot` | `auth:sanctum`, `admin` | Memperbarui nama bot, URL worker, durasi maks, dan galeri publik |
 | `POST` | `/api/admin/bot/toggle` | `auth:sanctum`, `admin` | Menyalakan atau mematikan bot WhatsApp |
@@ -106,6 +109,7 @@ Ditulis dengan **Pest v4** (`LazilyRefreshDatabase` pada SQLite in-memory):
 - `tests/Feature/Api/AuthTest.php`: register valid & 4 kasus gagal (422), login semua mode + kredensial salah + mode asing (422), profile (401 vs 200), logout pencabutan token.
 - `tests/Feature/Api/StickerCrudTest.php`: upload stiker statis & audio sticker dengan `Storage::fake('public')` & `UploadedFile::fake()`, filter browse (`?mine=1`, `?type=`, `?q=`), detail, update metadata, delete beserta penghapusan file fisik, validasi 422, 404, serta pengiriman WA dengan `Http::fake()` (200 & 503).
 - `tests/Feature/Api/StickerAuthorizationTest.php`: penolakan tamu (401), penolakan token tanpa ability (403), dan penolakan pengguna lain mengakses stiker privat / mengubah / menghapus / mengirim stiker milik orang lain (403).
+- `tests/Feature/Api/WhatsAppBridgeTest.php`: pembuatan `link-code` + `wa.me`, penautan permanen `whatsapp_jid` melalui worker bridge, klaim stiker via `share_code` (`AMBIL <kode>`), dan pengiriman stiker ke akun WhatsApp tertaut tanpa input nomor ulang.
 
 ### 3.6 Unit Testing
 
@@ -124,10 +128,10 @@ Menguji logika murni tanpa ketergantungan HTTP atau database:
 php artisan test --compact
 ```
 
-- **Total test:** 73 test
-- **Lulus:** 73 passed (0 failed)
-- **Total assertions:** 244 assertions
-- **Durasi:** ~1.77 detik
+- **Total test:** 77 test
+- **Lulus:** 77 passed (0 failed)
+- **Total assertions:** 261 assertions
+- **Durasi:** ~2.37 detik
 
 ### 4.2 Hasil Pengujian Antarmuka & Responsif (YUME STICKER)
 
@@ -167,4 +171,4 @@ Opsional: atur `WHATSAPP_WORKER_URL` pada `.env` jika ingin menyambungkan endpoi
 
 ## 6. Kesimpulan
 
-Seluruh 6 pilar praktikum API (Authentikasi Sanctum, Otorisasi berlapis, CRUD + pemrosesan media stiker WebP/Audio, Validation Form Request, Integration Testing, dan Unit Testing) telah terimplementasi pada **YUME STICKER** dan terverifikasi oleh 56 automated test Pest serta pengujian antarmuka responsif lintas perangkat.
+Seluruh 6 pilar praktikum API (Authentikasi Sanctum, Otorisasi berlapis, CRUD + pemrosesan media stiker WebP/Audio, Validation Form Request, Integration Testing, dan Unit Testing) telah terimplementasi pada **YUME STICKER** dan terverifikasi oleh 77 automated test Pest serta pengujian antarmuka responsif lintas perangkat.

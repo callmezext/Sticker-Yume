@@ -18,6 +18,7 @@ class UpdateBotSettingsRequest extends FormRequest
     {
         return [
             'bot_name' => ['required', 'string', 'min:2', 'max:80'],
+            'bot_phone' => ['nullable', 'string', 'min:10', 'max:24'],
             'worker_url' => ['nullable', 'url', 'max:255'],
             'max_duration_seconds' => ['required', 'integer', 'min:1', 'max:10'],
             'allow_public_gallery' => ['required', 'boolean'],

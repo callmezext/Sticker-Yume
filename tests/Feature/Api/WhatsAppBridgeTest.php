@@ -1,0 +1,86 @@
+<?php
+
+use App\Models\BotSetting;
+use App\Models\Sticker;
+use App\Models\User;
+use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use Laravel\Sanctum\Sanctum;
+
+uses(LazilyRefreshDatabase::class);
+
+it('menghasilkan kode tautan whatsapp dan url wa.me untuk user', function (): void {
+    $user = User::factory()->create();
+    BotSetting::current()->update(['bot_phone' => '6285713150253']);
+
+    Sanctum::actingAs($user, ['stickers:read']);
+
+    $res = $this->postJson('/api/whatsapp/link-code')
+        ->assertOk()
+        ->assertJsonPath('bot_phone', '6285713150253')
+        ->assertJsonPath('whatsapp_linked', false);
+
+    $code = $res->json('link_code');
+    expect($code)->toStartWith('YUME-');
+    expect($res->json('wa_link_url'))->toContain('https://wa.me/6285713150253?text=LINK%20'.$code);
+});
+
+it('menautkan whatsapp_jid secara permanen ketika worker melaporkan kode valid', function (): void {
+    $user = User::factory()->create([
+        'whatsapp_link_code' => 'YUME-ABC123',
+    ]);
+
+    $this->postJson('/api/wa-worker/link', [
+        'code' => 'yume-abc123',
+        'jid' => '6285704625364@s.whatsapp.net',
+        'phone' => '6285704625364',
+    ])->assertOk()
+        ->assertJsonPath('ok', true)
+        ->assertJsonPath('whatsapp_jid', '6285704625364@s.whatsapp.net');
+
+    expect($user->fresh()->whatsapp_jid)->toBe('6285704625364@s.whatsapp.net');
+});
+
+it('mengambil stiker berdasarkan share_code untuk dibalas oleh worker whatsapp', function (): void {
+    Storage::fake('public');
+    Storage::disk('public')->put('stickers/images/claim.webp', 'webp-bytes');
+    Storage::disk('public')->put('stickers/audio/claim.ogg', 'ogg-bytes');
+
+    $sticker = Sticker::factory()->create([
+        'share_code' => 'STK-998877',
+        'sticker_type' => 'audio',
+        'image_path' => 'stickers/images/claim.webp',
+        'audio_path' => 'stickers/audio/claim.ogg',
+    ]);
+
+    $this->getJson('/api/wa-worker/sticker/stk-998877')
+        ->assertOk()
+        ->assertJsonPath('ok', true)
+        ->assertJsonPath('sticker_id', $sticker->id)
+        ->assertJsonPath('sticker_type', 'audio')
+        ->assertJsonPath('image_base64', base64_encode('webp-bytes'))
+        ->assertJsonPath('audio_base64', base64_encode('ogg-bytes'));
+});
+
+it('mengirim stiker langsung ke whatsapp_jid tertaut tanpa mengisi nomor manual', function (): void {
+    $user = User::factory()->create([
+        'whatsapp_jid' => '146356144459782@lid',
+    ]);
+    $sticker = Sticker::factory()->for($user)->create();
+
+    BotSetting::current()->update([
+        'bot_enabled' => true,
+        'worker_url' => 'http://127.0.0.1:4010',
+    ]);
+
+    Http::fake([
+        'http://127.0.0.1:4010/send-sticker' => Http::response(['ok' => true], 200),
+    ]);
+
+    Sanctum::actingAs($user, ['stickers:send']);
+
+    $this->postJson("/api/stickers/{$sticker->id}/send-whatsapp", [])
+        ->assertOk()
+        ->assertJsonPath('target', '146356144459782@lid');
+});

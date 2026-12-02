@@ -16,6 +16,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class StickerController extends Controller
 {
@@ -88,6 +89,7 @@ class StickerController extends Controller
         $imageResult = $this->mediaProcessor->storeImage($mediaFile, $hasAudio);
 
         $sticker = Sticker::create([
+            'share_code' => 'STK-'.strtoupper(Str::random(6)),
             'user_id' => $request->user()->id,
             'title' => trim($validated['title']),
             'pack_name' => StickerMetadataValidator::sanitizePackName($validated['pack_name']),
@@ -150,7 +152,11 @@ class StickerController extends Controller
         $sticker = Sticker::findOrFail($id);
         $this->ensureOwner($request, $sticker);
 
-        $target = StickerMetadataValidator::normalizeWhatsAppTarget((string) $request->validated('phone'));
+        $rawPhone = trim((string) $request->validated('phone'));
+        $linkedJid = $request->user()->whatsapp_jid;
+        $target = $rawPhone !== ''
+            ? StickerMetadataValidator::normalizeWhatsAppTarget($rawPhone)
+            : $linkedJid;
         $botSetting = BotSetting::current();
 
         if (! $botSetting->bot_enabled) {
@@ -177,16 +183,10 @@ class StickerController extends Controller
         $audioBase64 = ($sticker->audio_path && $disk->exists($sticker->audio_path))
             ? base64_encode((string) $disk->get($sticker->audio_path))
             : null;
-        $disk = \Illuminate\Support\Facades\Storage::disk('public');
-        $imageBase64 = $disk->exists($sticker->image_path)
-            ? base64_encode((string) $disk->get($sticker->image_path))
-            : null;
-        $audioBase64 = ($sticker->audio_path && $disk->exists($sticker->audio_path))
-            ? base64_encode((string) $disk->get($sticker->audio_path))
-            : null;
 
         $response = Http::timeout(20)->post(rtrim($workerUrl, '/').'/send-sticker', [
-            'phone' => $target,
+            'phone' => $rawPhone !== '' ? $target : null,
+            'jid' => $rawPhone === '' ? $linkedJid : null,
             'sticker_id' => $sticker->id,
             'sticker_type' => $sticker->sticker_type,
             'pack_name' => $sticker->pack_name,
@@ -220,8 +220,17 @@ class StickerController extends Controller
      */
     private function formatSticker(Sticker $sticker, int $viewerId): array
     {
+        $botPhone = StickerMetadataValidator::normalizeWhatsAppTarget((string) (BotSetting::current()->bot_phone ?: '6285713150253'))
+            ?: '6285713150253';
+        $shareCode = $sticker->share_code;
+        $claimUrl = $shareCode
+            ? "https://wa.me/{$botPhone}?text=".rawurlencode("AMBIL {$shareCode}")
+            : null;
+
         return [
             'id' => $sticker->id,
+            'share_code' => $shareCode,
+            'wa_claim_url' => $claimUrl,
             'user_id' => $sticker->user_id,
             'title' => $sticker->title,
             'pack_name' => $sticker->pack_name,

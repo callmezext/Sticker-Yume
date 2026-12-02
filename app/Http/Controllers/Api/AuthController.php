@@ -206,6 +206,9 @@ class AuthController extends Controller
                 'auth_provider' => $user->auth_provider,
                 'role' => UserRoleResolver::isAdmin($user) ? 'admin' : 'user',
                 'phone_number' => $user->phone_number,
+                'whatsapp_jid' => $user->whatsapp_jid,
+                'whatsapp_link_code' => $user->whatsapp_link_code,
+                'whatsapp_linked' => $user->whatsapp_jid !== null,
             ],
             'abilities' => $abilities,
         ]);
@@ -237,6 +240,9 @@ class AuthController extends Controller
                 'auth_provider' => $user->auth_provider,
                 'role' => UserRoleResolver::isAdmin($user) ? 'admin' : 'user',
                 'phone_number' => $user->phone_number,
+                'whatsapp_jid' => $user->whatsapp_jid,
+                'whatsapp_link_code' => $user->whatsapp_link_code,
+                'whatsapp_linked' => $user->whatsapp_jid !== null,
             ],
         ]);
     }

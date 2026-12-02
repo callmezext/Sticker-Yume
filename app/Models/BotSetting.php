@@ -13,6 +13,7 @@ class BotSetting extends Model
      */
     protected $fillable = [
         'bot_name',
+        'bot_phone',
         'bot_enabled',
         'worker_url',
         'max_duration_seconds',
@@ -38,6 +39,7 @@ class BotSetting extends Model
     {
         return self::first() ?? self::create([
             'bot_name' => 'YUME WA Bot',
+            'bot_phone' => '6285713150253',
             'bot_enabled' => false,
             'worker_url' => (string) (config('services.whatsapp_worker.url') ?: 'http://127.0.0.1:4010'),
             'max_duration_seconds' => 5,

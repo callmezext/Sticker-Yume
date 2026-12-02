@@ -11,7 +11,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
-#[Fillable(['firebase_uid', 'name', 'email', 'password', 'auth_provider', 'role', 'phone_number', 'email_verified_at'])]
+#[Fillable(['firebase_uid', 'name', 'email', 'password', 'auth_provider', 'role', 'phone_number', 'whatsapp_jid', 'whatsapp_link_code', 'whatsapp_linked_at', 'email_verified_at'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -25,6 +25,7 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'whatsapp_linked_at' => 'datetime',
             'password' => 'hashed',
         ];
     }

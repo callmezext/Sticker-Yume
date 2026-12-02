@@ -101,12 +101,19 @@ function yumeSticker() {
         adminStats: { total_users: 0, total_stickers: 0 },
         botForm: {
             bot_name: 'YUME WA Bot',
+            bot_phone: '6285713150253',
             bot_enabled: false,
             worker_url: '',
             max_duration_seconds: 5,
             allow_public_gallery: true,
             connection_status: 'disconnected',
             last_connected_at: null,
+        },
+        waLinkInfo: {
+            link_code: '',
+            bot_phone: '',
+            whatsapp_linked: false,
+            wa_link_url: '',
         },
 
         editOpen: false,
@@ -279,6 +286,7 @@ function yumeSticker() {
             this.activeTab = 'studio';
             this.notify(`Selamat datang, ${this.user?.name || 'Pengguna'}.`, 'ok');
             await this.fetchStickers();
+            await this.fetchWaLinkCode();
             if (this.isAdmin()) {
                 await this.fetchAdminBot();
             }
@@ -579,6 +587,7 @@ function yumeSticker() {
             }
             this.persistSession();
             await this.fetchStickers();
+            await this.fetchWaLinkCode();
             if (this.isAdmin()) {
                 await this.fetchAdminBot();
             }
@@ -820,12 +829,29 @@ function yumeSticker() {
             this.notify(this.adminSuccess, 'ok');
         },
 
+        async fetchWaLinkCode() {
+            if (!this.token) {
+                return;
+            }
+            const res = await this.apiRequest('POST', '/api/whatsapp/link-code');
+            if (res.ok && res.data) {
+                this.waLinkInfo = res.data;
+                if (this.user) {
+                    this.user.whatsapp_linked = Boolean(res.data.whatsapp_linked);
+                    this.user.whatsapp_jid = res.data.whatsapp_jid || null;
+                    this.user.whatsapp_link_code = res.data.link_code || null;
+                    this.persistSession();
+                }
+            }
+        },
+
         async saveAdminBotSettings() {
             this.adminSaving = true;
             this.adminError = '';
             this.adminSuccess = '';
             const res = await this.apiRequest('PUT', '/api/admin/bot', {
                 bot_name: this.botForm.bot_name,
+                bot_phone: this.botForm.bot_phone || null,
                 worker_url: this.botForm.worker_url || null,
                 max_duration_seconds: Number(this.botForm.max_duration_seconds),
                 allow_public_gallery: Boolean(this.botForm.allow_public_gallery),

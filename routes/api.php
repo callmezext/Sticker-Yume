@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AdminBotController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\StickerController;
+use App\Http\Controllers\Api\WhatsAppBridgeController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('login', [AuthController::class, 'login']);
@@ -11,9 +12,14 @@ Route::post('auth/firebase', [AuthController::class, 'firebaseLogin']);
 Route::post('auth/otp/request', [AuthController::class, 'requestOtp']);
 Route::post('auth/otp/verify', [AuthController::class, 'verifyOtp']);
 
+// Internal WA worker bridge endpoints
+Route::post('wa-worker/link', [WhatsAppBridgeController::class, 'linkFromWorker']);
+Route::get('wa-worker/sticker/{code}', [WhatsAppBridgeController::class, 'claimStickerByCode']);
+
 Route::middleware('auth:sanctum')->group(function (): void {
     Route::post('logout', [AuthController::class, 'logout']);
     Route::get('profile', [AuthController::class, 'profile']);
+    Route::post('whatsapp/link-code', [WhatsAppBridgeController::class, 'generateLinkCode']);
 
     Route::middleware('abilities:stickers:create')->group(function (): void {
         Route::post('/stickers', [StickerController::class, 'add']);

@@ -19,7 +19,7 @@ class SendStickerRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'phone' => ['required', 'string', 'min:10', 'max:20'],
+            'phone' => ['nullable', 'string', 'min:10', 'max:24'],
         ];
     }
 
@@ -30,22 +30,19 @@ class SendStickerRequest extends FormRequest
     {
         return [
             function (Validator $validator): void {
-                $phone = (string) $this->input('phone', '');
+                $phone = trim((string) $this->input('phone', ''));
+                $hasLinkedJid = (bool) $this->user()?->whatsapp_jid;
+
+                if ($phone === '' && ! $hasLinkedJid) {
+                    $validator->errors()->add('phone', 'Isi nomor WhatsApp tujuan atau tautkan akun WhatsApp Anda terlebih dahulu.');
+
+                    return;
+                }
+
                 if ($phone !== '' && StickerMetadataValidator::normalizeWhatsAppTarget($phone) === null) {
                     $validator->errors()->add('phone', 'Format nomor WhatsApp tidak valid (gunakan 08... atau 628...).');
                 }
             },
-        ];
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    public function messages(): array
-    {
-        return [
-            'phone.required' => 'Nomor WhatsApp tujuan wajib diisi.',
-            'phone.min' => 'Nomor WhatsApp minimal 10 digit.',
         ];
     }
 }

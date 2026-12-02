@@ -18,6 +18,7 @@ class Sticker extends Model
      * @var list<string>
      */
     protected $fillable = [
+        'share_code',
         'user_id',
         'title',
         'pack_name',

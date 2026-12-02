@@ -4,14 +4,11 @@ import QRCode from 'qrcode';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createRequire } from 'node:module';
-
-const require = createRequire(import.meta.url);
-const protobuf = require('protobufjs');
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SESSION_DIR = path.join(__dirname, 'session');
 const PORT = Number(process.env.WA_WORKER_PORT || 4010);
+const LARAVEL_URL = (process.env.LARAVEL_API_URL || 'http://127.0.0.1:8091').replace(/\/$/, '');
 
 const app = express();
 app.use(express.json({ limit: '15mb' }));
@@ -63,6 +60,135 @@ function patchAudioStickerProto(proto) {
     protoPatched = true;
 }
 
+async function deliverStickerToJid(jid, { stickerBuffer, audioBuffer, stickerType, quotedMsg = null }) {
+    if (audioBuffer && baileysMod?.prepareWAMessageMedia && baileysMod?.proto) {
+        const { prepareWAMessageMedia, generateMessageIDV2, proto } = baileysMod;
+        patchAudioStickerProto(proto);
+
+        const [stickerMedia, audioMedia] = await Promise.all([
+            prepareWAMessageMedia(
+                { sticker: stickerBuffer },
+                { upload: sock.waUploadToServer }
+            ),
+            prepareWAMessageMedia(
+                { audio: audioBuffer, mimetype: 'audio/ogg; codecs=opus' },
+                { upload: sock.waUploadToServer }
+            ),
+        ]);
+
+        const stickerMsg = proto.Message.StickerMessage.fromObject({
+            ...stickerMedia.stickerMessage,
+            isAnimated: true,
+            stickerSentTs: Math.floor(Date.now() / 1000),
+        });
+        stickerMsg.contextInfo = proto.ContextInfo.fromObject({});
+        stickerMsg.contextInfo.experienceIds = [13007];
+        stickerMsg.audioMessage = audioMedia.audioMessage;
+
+        const msg = proto.Message.fromObject({});
+        msg.audioStickerMessage = proto.Message.FutureProofMessage.fromObject({
+            message: proto.Message.fromObject({
+                stickerMessage: stickerMsg,
+            }),
+        });
+
+        const messageId = typeof generateMessageIDV2 === 'function'
+            ? generateMessageIDV2(sock.user?.id)
+            : undefined;
+
+        await sock.relayMessage(jid, msg, { messageId });
+        return 'audio_sticker';
+    }
+
+    const opts = quotedMsg ? { quoted: quotedMsg } : undefined;
+    await sock.sendMessage(jid, { sticker: stickerBuffer }, opts);
+    return stickerType || 'static';
+}
+
+function extractIncomingText(m) {
+    const msg = m?.message;
+    if (!msg) return '';
+    return (
+        msg.conversation ||
+        msg.extendedTextMessage?.text ||
+        msg.imageMessage?.caption ||
+        msg.videoMessage?.caption ||
+        ''
+    ).trim();
+}
+
+async function handleIncomingMessage(m) {
+    if (!m || m.key?.fromMe) return;
+    const remoteJid = m.key?.remoteJid;
+    if (!remoteJid || remoteJid === 'status@broadcast' || remoteJid.endsWith('@g.us')) return;
+
+    const text = extractIncomingText(m);
+    if (!text) return;
+
+    const linkMatch = text.match(/^LINK\s+([A-Za-z0-9-]+)$/i);
+    if (linkMatch) {
+        const code = linkMatch[1].toUpperCase();
+        const phone = remoteJid.endsWith('@s.whatsapp.net') ? remoteJid.replace(/@.*/, '') : null;
+
+        try {
+            const resp = await fetch(`${LARAVEL_URL}/api/wa-worker/link`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                body: JSON.stringify({ code, jid: remoteJid, phone }),
+            });
+            const data = await resp.json().catch(() => ({}));
+
+            if (resp.ok && data.ok) {
+                await sock.sendMessage(
+                    remoteJid,
+                    { text: `Akun *${data.user_name || 'YUME STICKER'}* berhasil ditautkan selamanya. Sekarang Anda bisa langsung menerima stiker dari web!` },
+                    { quoted: m }
+                );
+            } else {
+                await sock.sendMessage(
+                    remoteJid,
+                    { text: data.message || `Kode tautan ${code} tidak valid atau tidak ditemukan.` },
+                    { quoted: m }
+                );
+            }
+        } catch {
+            // Ignore transient bridge errors
+        }
+        return;
+    }
+
+    const claimMatch = text.match(/^AMBIL\s+([A-Za-z0-9-]+)$/i);
+    if (claimMatch) {
+        const code = claimMatch[1].toUpperCase();
+        try {
+            const resp = await fetch(`${LARAVEL_URL}/api/wa-worker/sticker/${encodeURIComponent(code)}`, {
+                headers: { Accept: 'application/json' },
+            });
+            const data = await resp.json().catch(() => ({}));
+
+            if (!resp.ok || !data.ok || !data.image_base64) {
+                await sock.sendMessage(
+                    remoteJid,
+                    { text: data.message || `Stiker dengan kode ${code} tidak ditemukan.` },
+                    { quoted: m }
+                );
+                return;
+            }
+
+            const stickerBuffer = Buffer.from(data.image_base64, 'base64');
+            const audioBuffer = data.audio_base64 ? Buffer.from(data.audio_base64, 'base64') : null;
+            await deliverStickerToJid(remoteJid, {
+                stickerBuffer,
+                audioBuffer,
+                stickerType: data.sticker_type,
+                quotedMsg: m,
+            });
+        } catch {
+            await sock.sendMessage(remoteJid, { text: 'Gagal mengambil stiker dari server.' }, { quoted: m });
+        }
+    }
+}
+
 async function ensureSocket() {
     if (sock && connectionStatus === 'connected') {
         return sock;
@@ -94,6 +220,13 @@ async function ensureSocket() {
         });
 
         sock.ev.on('creds.update', saveCreds);
+
+        sock.ev.on('messages.upsert', async ({ messages, type }) => {
+            if (type !== 'notify' || !Array.isArray(messages)) return;
+            for (const msg of messages) {
+                await handleIncomingMessage(msg);
+            }
+        });
 
         sock.ev.on('connection.update', async (update) => {
             const { connection, lastDisconnect, qr } = update;
@@ -161,6 +294,7 @@ app.post('/connect', async (_req, res) => {
 app.post('/send-sticker', async (req, res) => {
     const {
         phone,
+        jid: directJid,
         image_url: imageUrl,
         audio_url: audioUrl,
         image_base64: imageBase64,
@@ -168,8 +302,8 @@ app.post('/send-sticker', async (req, res) => {
         sticker_type: stickerType,
     } = req.body || {};
 
-    if (!phone || (!imageBase64 && !imageUrl)) {
-        return res.status(422).json({ message: 'phone dan media stiker wajib dikirim.' });
+    if ((!directJid && !phone) || (!imageBase64 && !imageUrl)) {
+        return res.status(422).json({ message: 'Target WA dan media stiker wajib dikirim.' });
     }
 
     if (!sock || connectionStatus !== 'connected') {
@@ -186,7 +320,7 @@ app.post('/send-sticker', async (req, res) => {
     }
 
     try {
-        const jid = `${String(phone).replace(/\D/g, '')}@s.whatsapp.net`;
+        const jid = directJid || `${String(phone).replace(/\D/g, '')}@s.whatsapp.net`;
         let stickerBuffer;
         if (imageBase64) {
             stickerBuffer = Buffer.from(imageBase64, 'base64');
@@ -210,62 +344,16 @@ app.post('/send-sticker', async (req, res) => {
             }
         }
 
-        if (audioBuffer && baileysMod?.prepareWAMessageMedia && baileysMod?.proto) {
-            const { prepareWAMessageMedia, generateMessageIDV2, proto } = baileysMod;
-            patchAudioStickerProto(proto);
-
-            const [stickerMedia, audioMedia] = await Promise.all([
-                prepareWAMessageMedia(
-                    { sticker: stickerBuffer },
-                    { upload: sock.waUploadToServer }
-                ),
-                prepareWAMessageMedia(
-                    { audio: audioBuffer, mimetype: 'audio/ogg; codecs=opus' },
-                    { upload: sock.waUploadToServer }
-                ),
-            ]);
-
-            const stickerMsg = proto.Message.StickerMessage.fromObject({
-                ...stickerMedia.stickerMessage,
-                isAnimated: true,
-                stickerSentTs: Math.floor(Date.now() / 1000),
-                contextInfo: {
-                    experienceIds: [13007],
-                },
-                audioMessage: audioMedia.audioMessage,
-            });
-            stickerMsg.contextInfo = proto.ContextInfo.fromObject({});
-            stickerMsg.contextInfo.experienceIds = [13007];
-            stickerMsg.audioMessage = audioMedia.audioMessage;
-
-            const msg = proto.Message.fromObject({});
-            msg.audioStickerMessage = proto.Message.FutureProofMessage.fromObject({
-                message: proto.Message.fromObject({
-                    stickerMessage: stickerMsg,
-                }),
-            });
-
-            const messageId = typeof generateMessageIDV2 === 'function'
-                ? generateMessageIDV2(sock.user?.id)
-                : undefined;
-
-            await sock.relayMessage(jid, msg, { messageId });
-
-            return res.json({
-                ok: true,
-                jid,
-                sticker_type: 'audio_sticker',
-            });
-        }
-
-        await sock.sendMessage(jid, {
-            sticker: stickerBuffer,
+        const deliveredType = await deliverStickerToJid(jid, {
+            stickerBuffer,
+            audioBuffer,
+            stickerType,
         });
 
         return res.json({
             ok: true,
             jid,
-            sticker_type: stickerType || 'static',
+            sticker_type: deliveredType,
         });
     } catch (error) {
         return res.status(500).json({

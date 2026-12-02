@@ -33,6 +33,7 @@ class AdminBotController extends Controller
 
         $setting->update([
             'bot_name' => trim($validated['bot_name']),
+            'bot_phone' => isset($validated['bot_phone']) ? preg_replace('/\D+/', '', (string) $validated['bot_phone']) : $setting->bot_phone,
             'worker_url' => isset($validated['worker_url']) ? trim((string) $validated['worker_url']) : null,
             'max_duration_seconds' => (int) $validated['max_duration_seconds'],
             'allow_public_gallery' => (bool) $validated['allow_public_gallery'],
@@ -80,8 +81,12 @@ class AdminBotController extends Controller
             if ($response->successful()) {
                 $body = $response->json();
                 $status = is_string($body['status'] ?? null) ? $body['status'] : 'connected';
+                $rawUserId = (string) ($body['user']['id'] ?? '');
+                $detectedPhone = $rawUserId !== '' ? preg_replace('/[:@].*/', '', $rawUserId) : null;
+
                 $setting->update([
                     'connection_status' => $status,
+                    'bot_phone' => $detectedPhone ?: $setting->bot_phone,
                     'last_connected_at' => $status === 'connected' ? now() : $setting->last_connected_at,
                 ]);
 
@@ -116,6 +121,7 @@ class AdminBotController extends Controller
     {
         return [
             'bot_name' => $setting->bot_name,
+            'bot_phone' => $setting->bot_phone ?? '6285713150253',
             'bot_enabled' => $setting->bot_enabled,
             'worker_url' => $setting->worker_url ?? '',
             'max_duration_seconds' => $setting->max_duration_seconds,

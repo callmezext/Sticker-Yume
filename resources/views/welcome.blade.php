@@ -341,7 +341,10 @@
                                 </div>
                                 <h3 class="mt-1 truncate text-base font-semibold" x-text="sticker.title"></h3>
                                 <p class="truncate text-xs text-[var(--color-muted)]">Pack: <span class="text-[var(--color-ink)]" x-text="sticker.pack_name"></span></p>
-                                <p class="mt-0.5 text-[11px] text-[var(--color-muted)] yg-tabular"><span x-text="sticker.author_name"></span> / <span x-text="formatBytes(sticker.file_size)"></span></p>
+                                <p class="mt-0.5 text-[11px] text-[var(--color-muted)] yg-tabular">
+                                    <span x-text="sticker.author_name"></span> / <span x-text="formatBytes(sticker.file_size)"></span>
+                                    <span x-show="sticker.share_code" class="yg-mono ml-1 text-[var(--color-ink)]" x-text="'/ ' + sticker.share_code"></span>
+                                </p>
                             </div>
                         </div>
 
@@ -349,10 +352,11 @@
                             <audio :src="sticker.audio_url" controls preload="none" class="h-9 w-full"></audio>
                         </div>
 
-                        <div class="mt-3 grid grid-cols-5 gap-1.5 border-t border-[var(--color-line)] pt-3">
+                        <div class="mt-3 grid grid-cols-3 gap-1.5 border-t border-[var(--color-line)] pt-3 sm:grid-cols-6">
                             <a :href="sticker.image_url" :download="sticker.title + '.webp'" class="hs-btn min-h-[38px] px-1 text-[11px]">Unduh</a>
+                            <a x-show="sticker.wa_claim_url" :href="sticker.wa_claim_url" target="_blank" rel="noopener noreferrer" class="hs-btn min-h-[38px] px-1 text-[11px] text-[var(--color-ok-text)]">Ambil WA</a>
                             <button type="button" @click="inspectSticker(sticker)" class="hs-btn min-h-[38px] px-1 text-[11px]">Detail</button>
-                            <button type="button" @click="openSendModal(sticker)" class="hs-btn min-h-[38px] px-1 text-[11px]">WA</button>
+                            <button type="button" @click="openSendModal(sticker)" class="hs-btn min-h-[38px] px-1 text-[11px]">Kirim</button>
                             <button type="button" @click="openEditModal(sticker)" class="hs-btn min-h-[38px] px-1 text-[11px]">Ubah</button>
                             <button type="button" @click="openDeleteModal(sticker)" class="hs-btn min-h-[38px] px-1 text-[11px] text-[var(--color-danger)]">Hapus</button>
                         </div>
@@ -498,6 +502,34 @@
                             </div>
                         </div>
 
+                        <div class="rounded-lg border border-[var(--color-line)] bg-[var(--color-bg)] p-3 space-y-2.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs font-semibold">Tautan WhatsApp Permanen</span>
+                                <span
+                                    class="yg-mono rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase"
+                                    :style="waLinkInfo.whatsapp_linked
+                                        ? 'background-color: var(--color-ok-bg); color: var(--color-ok-text);'
+                                        : 'background-color: var(--color-warn-bg); color: var(--color-warn-text);'"
+                                    x-text="waLinkInfo.whatsapp_linked ? 'Tertaut' : 'Belum tertaut'"
+                                ></span>
+                            </div>
+                            <p class="text-xs text-[var(--color-muted)]">
+                                Klik tombol di bawah untuk membuka WhatsApp dan kirim kode <span class="yg-mono font-semibold text-[var(--color-ink)]" x-text="'LINK ' + (waLinkInfo.link_code || '...')"></span> ke bot agar stiker bisa langsung dikirim ke WA Anda selamanya.
+                            </p>
+                            <div class="flex flex-wrap gap-2">
+                                <a
+                                    x-show="waLinkInfo.wa_link_url"
+                                    :href="waLinkInfo.wa_link_url"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    class="hs-btn hs-btn-primary flex-1 text-xs"
+                                >
+                                    Tautkan via WhatsApp
+                                </a>
+                                <button type="button" @click="fetchWaLinkCode()" class="hs-btn text-xs">Cek Status</button>
+                            </div>
+                        </div>
+
                         <div class="rounded-lg border border-[var(--color-line)] bg-[var(--color-bg)] p-3">
                             <div class="flex items-center justify-between gap-2">
                                 <span class="text-xs font-semibold text-[var(--color-muted)]">Bearer Token API</span>
@@ -577,6 +609,10 @@
                     <div>
                         <label for="bot-name" class="block text-xs font-semibold">Nama Bot</label>
                         <input id="bot-name" type="text" x-model="botForm.bot_name" class="hs-input mt-1 w-full min-h-[44px] px-3 py-2 text-sm" required>
+                    </div>
+                    <div>
+                        <label for="bot-phone" class="block text-xs font-semibold">Nomor WhatsApp Bot (untuk link wa.me)</label>
+                        <input id="bot-phone" type="text" x-model="botForm.bot_phone" placeholder="6285713150253" class="hs-input yg-mono mt-1 w-full min-h-[44px] px-3 py-2 text-sm">
                     </div>
                     <div>
                         <label for="bot-worker-url" class="block text-xs font-semibold">URL Worker ourin-baileys</label>
@@ -769,13 +805,23 @@
                 <h2 id="send-modal-title" class="text-base font-bold">Kirim ke WhatsApp</h2>
                 <button type="button" @click="sendOpen = false" class="hs-btn min-h-[38px] px-3 text-xs">Tutup</button>
             </div>
-            <p class="mt-2 text-xs text-[var(--color-muted)]">Kirim stiker <span class="font-semibold text-[var(--color-ink)]" x-text="sendTarget?.title"></span> via worker <span class="yg-mono">ourin-baileys</span>.</p>
+            <p class="mt-2 text-xs text-[var(--color-muted)]">
+                Kirim stiker <span class="font-semibold text-[var(--color-ink)]" x-text="sendTarget?.title"></span> atau ambil langsung dengan chat ke bot.
+            </p>
+            <div x-show="sendTarget?.wa_claim_url" class="mt-3 rounded-lg border border-[var(--color-line)] bg-[var(--color-bg)] p-3">
+                <p class="text-[11px] text-[var(--color-muted)]">Cara tercepat (user chat bot):</p>
+                <a :href="sendTarget?.wa_claim_url" target="_blank" rel="noopener noreferrer" class="hs-btn mt-2 w-full text-xs text-[var(--color-ok-text)]">
+                    Buka WA &amp; Kirim Kode (<span class="yg-mono ml-1" x-text="'AMBIL ' + sendTarget?.share_code"></span>)
+                </a>
+            </div>
             <div x-show="sendSuccess" x-cloak class="mt-3 rounded-lg px-3 py-2 text-xs font-medium" style="background-color: var(--color-ok-bg); color: var(--color-ok-text);" x-text="sendSuccess"></div>
             <div x-show="sendError" x-cloak role="alert" class="mt-3 rounded-lg px-3 py-2 text-xs font-medium" style="background-color: var(--color-warn-bg); color: var(--color-warn-text);" x-text="sendError"></div>
             <form @submit.prevent="submitSendWhatsApp()" class="mt-4 space-y-3" novalidate>
                 <div>
-                    <label for="wa-phone" class="block text-xs font-semibold">Nomor WhatsApp Tujuan</label>
-                    <input id="wa-phone" type="tel" x-model="sendPhone" placeholder="081234567890" class="hs-input mt-1 w-full min-h-[44px] px-3 py-2 text-sm" required>
+                    <label for="wa-phone" class="block text-xs font-semibold">
+                        <span x-text="waLinkInfo.whatsapp_linked ? 'Nomor WA Lain (opsional, akun Anda sudah tertaut)' : 'Nomor WhatsApp Tujuan'"></span>
+                    </label>
+                    <input id="wa-phone" type="tel" x-model="sendPhone" :placeholder="waLinkInfo.whatsapp_linked ? 'Kosongkan untuk kirim ke WA tertaut Anda' : '081234567890'" class="hs-input mt-1 w-full min-h-[44px] px-3 py-2 text-sm">
                     <p x-show="sendErrors.phone" x-cloak class="mt-1 text-xs font-medium text-[var(--color-danger)]" x-text="sendErrors.phone?.[0]"></p>
                 </div>
                 <div class="flex gap-2">
