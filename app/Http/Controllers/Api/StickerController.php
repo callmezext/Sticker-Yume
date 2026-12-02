@@ -191,6 +191,7 @@ class StickerController extends Controller
             'sticker_type' => $sticker->sticker_type,
             'pack_name' => $sticker->pack_name,
             'author_name' => $sticker->author_name,
+            'emojis' => $sticker->emojis ?? [],
             'image_url' => $baseUrl.$sticker->imageUrl(),
             'audio_url' => $sticker->audioUrl() ? $baseUrl.$sticker->audioUrl() : null,
             'image_base64' => $imageBase64,
