@@ -5,192 +5,195 @@
 
 @theme {
     --font-display: 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif;
-    --font-sans: 'Onest', ui-sans-serif, system-ui, sans-serif;
+    --font-sans: 'Onest', ui-sans-serif, system-ui, -apple-system, sans-serif;
     --font-mono: 'Azeret Mono', ui-monospace, SFMono-Regular, monospace;
 }
 
 :root {
     color-scheme: light;
-    --yg-ground: #eceae4;
-    --yg-surface: #f4f2ed;
-    --yg-well: #e3e0d8;
-    --yg-ink: #1c1b18;
-    --yg-muted: #535048;
-    --yg-border: rgba(28, 27, 24, 0.12);
-    --yg-accent: #2b4c7e;
-    --yg-accent-hover: #1f3961;
-    --yg-accent-ink: #ffffff;
-    --yg-accent-text: #2b4c7e;
-    --yg-ok: #1b6b4a;
-    --yg-ok-bg: rgba(27, 107, 74, 0.11);
-    --yg-warn: #8a5300;
-    --yg-warn-bg: rgba(138, 83, 0, 0.11);
-    --yg-err: #a62626;
-    --yg-err-bg: rgba(166, 38, 38, 0.11);
-    --yg-light-edge: rgba(255, 255, 255, 0.85);
-    --yg-shadow: rgba(28, 27, 24, 0.13);
-    --yg-inset-dark: rgba(28, 27, 24, 0.14);
-    --yg-inset-light: rgba(255, 255, 255, 0.72);
-    --yg-glass-bg: rgba(244, 242, 237, 0.82);
-    --yg-glass-border: rgba(255, 255, 255, 0.65);
+    --color-bg: #ffffff;
+    --color-surface: #efeff1;
+    --color-surface2: #e5e5e9;
+    --color-line: #d1d1d6;
+    --color-ink: #13151a;
+    --color-muted: #59595e;
+    --color-accent: #2563eb;
+    --color-accent-text: #1d4ed8;
+    --color-accent-hover: #1d4ed8;
+    --color-on-accent: #ffffff;
+    --color-wa: #16a34a;
+    --color-danger: #b42318;
+    --color-ok-bg: rgba(22, 163, 74, 0.12);
+    --color-ok-text: #15803d;
+    --color-warn-bg: rgba(217, 119, 6, 0.12);
+    --color-warn-text: #92400e;
+    --color-err-bg: rgba(180, 35, 24, 0.11);
+    --color-glass: rgba(255, 255, 255, 0.92);
 }
 
 [data-theme='dark'] {
     color-scheme: dark;
-    --yg-ground: #18191c;
-    --yg-surface: #202226;
-    --yg-well: #131417;
-    --yg-ink: #f1efea;
-    --yg-muted: #a6a39b;
-    --yg-border: rgba(241, 239, 234, 0.12);
-    --yg-accent: #2b4c7e;
-    --yg-accent-hover: #365f9c;
-    --yg-accent-ink: #ffffff;
-    --yg-accent-text: #7aa6e8;
-    --yg-ok: #5ad19e;
-    --yg-ok-bg: rgba(90, 209, 158, 0.14);
-    --yg-warn: #f0b354;
-    --yg-warn-bg: rgba(240, 179, 84, 0.14);
-    --yg-err: #f28b82;
-    --yg-err-bg: rgba(242, 139, 130, 0.14);
-    --yg-light-edge: rgba(255, 255, 255, 0.05);
-    --yg-shadow: rgba(0, 0, 0, 0.52);
-    --yg-inset-dark: rgba(0, 0, 0, 0.55);
-    --yg-inset-light: rgba(255, 255, 255, 0.04);
-    --yg-glass-bg: rgba(32, 34, 38, 0.84);
-    --yg-glass-border: rgba(241, 239, 234, 0.14);
+    --color-bg: #18181b;
+    --color-surface: #232327;
+    --color-surface2: #2e2e33;
+    --color-line: #3f3f46;
+    --color-ink: #fafafa;
+    --color-muted: #a1a1aa;
+    --color-accent: #2563eb;
+    --color-accent-text: #93b4ff;
+    --color-accent-hover: #3b82f6;
+    --color-on-accent: #ffffff;
+    --color-wa: #25d366;
+    --color-danger: #ff8a7a;
+    --color-ok-bg: rgba(37, 211, 102, 0.14);
+    --color-ok-text: #4ade80;
+    --color-warn-bg: rgba(251, 191, 36, 0.14);
+    --color-warn-text: #fbbf24;
+    --color-err-bg: rgba(255, 138, 122, 0.14);
+    --color-glass: rgba(24, 24, 27, 0.92);
 }
 
 @layer base {
     html {
-        background-color: var(--yg-ground);
-        color: var(--yg-ink);
+        background-color: var(--color-bg);
+        color: var(--color-ink);
         font-family: var(--font-sans);
         scroll-behavior: smooth;
         -webkit-font-smoothing: antialiased;
     }
 
     body {
-        background-color: var(--yg-ground);
-        color: var(--yg-ink);
+        background-color: var(--color-bg);
+        color: var(--color-ink);
         min-height: 100dvh;
         overflow-x: clip;
     }
 
     ::selection {
-        background-color: var(--yg-accent);
-        color: var(--yg-accent-ink);
+        background-color: var(--color-accent);
+        color: var(--color-on-accent);
     }
 
     input,
     textarea,
     select {
-        caret-color: var(--yg-accent-text);
+        caret-color: var(--color-accent-text);
     }
 
     :focus-visible {
-        outline: 2px solid var(--yg-accent-text);
+        outline: 2px solid var(--color-accent-text);
         outline-offset: 2px;
     }
 }
 
-/* Tactile solid matte surface (Neumorphic elevation) */
-.yg-plate {
-    background-color: var(--yg-surface);
+.hs-card {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-line);
     border-radius: 16px;
-    box-shadow:
-        -4px -4px 10px var(--yg-light-edge),
-        6px 6px 16px var(--yg-shadow);
 }
 
-/* Recessed tactile well for inputs and code readouts */
-.yg-well {
-    background-color: var(--yg-well);
-    border-radius: 12px;
-    border: 1px solid var(--yg-border);
-    box-shadow:
-        inset 2px 2px 6px var(--yg-inset-dark),
-        inset -2px -2px 5px var(--yg-inset-light);
-    color: var(--yg-ink);
+.hs-input {
+    background-color: var(--color-bg);
+    color: var(--color-ink);
+    border: 1px solid var(--color-line);
+    border-radius: 8px;
+    transition: border-color 140ms ease;
 }
 
-/* Tactile pressable key */
-.yg-key {
+.hs-input:focus {
+    border-color: var(--color-accent);
+    outline: none;
+}
+
+.hs-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
     min-height: 44px;
     min-width: 44px;
-    padding: 0.55rem 1rem;
-    border-radius: 12px;
-    background-color: var(--yg-surface);
-    color: var(--yg-ink);
-    border: 1px solid var(--yg-border);
-    font-weight: 500;
-    font-size: 0.9375rem;
-    box-shadow:
-        -2px -2px 6px var(--yg-light-edge),
-        3px 3px 8px var(--yg-shadow);
-    transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 120ms ease, background-color 120ms ease;
+    padding: 0.6rem 1rem;
+    border-radius: 10px;
+    border: 1px solid var(--color-line);
+    background-color: var(--color-bg);
+    color: var(--color-ink);
+    font-size: 0.875rem;
+    font-weight: 600;
     cursor: pointer;
+    transition: border-color 140ms ease, background-color 140ms ease, transform 100ms ease;
 }
 
-.yg-key:hover:not(:disabled) {
-    transform: translateY(-1px);
+.hs-btn:hover:not(:disabled) {
+    border-color: var(--color-muted);
 }
 
-.yg-key:active:not(:disabled) {
+.hs-btn:active:not(:disabled) {
     transform: translateY(1px);
-    box-shadow:
-        inset 2px 2px 5px var(--yg-inset-dark),
-        inset -1px -1px 4px var(--yg-inset-light);
 }
 
-.yg-key:disabled {
+.hs-btn:disabled {
     opacity: 0.55;
     cursor: not-allowed;
 }
 
-.yg-key-primary {
-    background-color: var(--yg-accent);
-    color: var(--yg-accent-ink);
-    border-color: transparent;
-    box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.22),
-        0 4px 12px var(--yg-shadow);
+.hs-btn-primary {
+    background-color: var(--color-accent);
+    border-color: var(--color-accent);
+    color: var(--color-on-accent);
 }
 
-.yg-key-primary:hover:not(:disabled) {
-    background-color: var(--yg-accent-hover);
+.hs-btn-primary:hover:not(:disabled) {
+    background-color: var(--color-accent-hover);
+    border-color: var(--color-accent-hover);
 }
 
-.yg-key-danger {
-    background-color: var(--yg-err);
+.hs-btn-danger {
+    background-color: var(--color-danger);
+    border-color: var(--color-danger);
     color: #ffffff;
-    border-color: transparent;
 }
 
-/* Glassmorphism element #1: Sticky floating topbar (R-10 dose cap) */
-.yg-glass-bar {
-    background-color: var(--yg-glass-bg);
-    backdrop-filter: blur(14px) saturate(1.15);
-    -webkit-backdrop-filter: blur(14px) saturate(1.15);
-    border-bottom: 1px solid var(--yg-border);
-}
-
-/* Glassmorphism element #2: Modal dialog sheet (R-10 dose cap) */
-.yg-glass-sheet {
-    background-color: var(--yg-glass-bg);
-    backdrop-filter: blur(18px) saturate(1.15);
-    -webkit-backdrop-filter: blur(18px) saturate(1.15);
-    border: 1px solid var(--yg-glass-border);
+/* Glass Element #1 (R-10): Floating bottom pill dock */
+.hs-dock {
+    background-color: var(--color-glass);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--color-line);
     border-radius: 16px;
-    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28);
 }
 
-.yg-tabular {
-    font-variant-numeric: tabular-nums;
+/* Glass Element #2 (R-10): Modal dialog sheet */
+.hs-sheet {
+    background-color: var(--color-glass);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--color-line);
+    border-radius: 16px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.22);
+}
+
+/* Waveform identity motif */
+.wave {
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    height: 20px;
+}
+
+.wave i {
+    display: block;
+    width: 3px;
+    border-radius: 2px;
+    background-color: var(--color-accent);
+}
+
+.wave-mini {
+    height: 14px;
+    gap: 2.5px;
+}
+
+.wave-mini i {
+    width: 2.5px;
 }
 
 .yg-display {
@@ -202,19 +205,8 @@
     font-family: var(--font-mono);
 }
 
-/* Custom subtle scrollbar */
-::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-}
-
-::-webkit-scrollbar-track {
-    background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-    background: var(--yg-border);
-    border-radius: 999px;
+.yg-tabular {
+    font-variant-numeric: tabular-nums;
 }
 
 [x-cloak] {
