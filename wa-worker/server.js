@@ -112,10 +112,17 @@ app.post('/connect', async (_req, res) => {
 });
 
 app.post('/send-sticker', async (req, res) => {
-    const { phone, image_url: imageUrl, audio_url: audioUrl, sticker_type: stickerType } = req.body || {};
+    const {
+        phone,
+        image_url: imageUrl,
+        audio_url: audioUrl,
+        image_base64: imageBase64,
+        audio_base64: audioBase64,
+        sticker_type: stickerType,
+    } = req.body || {};
 
-    if (!phone || !imageUrl) {
-        return res.status(422).json({ message: 'phone dan image_url wajib dikirim.' });
+    if (!phone || (!imageBase64 && !imageUrl)) {
+        return res.status(422).json({ message: 'phone dan media stiker wajib dikirim.' });
     }
 
     if (!sock || connectionStatus !== 'connected') {
@@ -127,20 +134,32 @@ app.post('/send-sticker', async (req, res) => {
 
     try {
         const jid = `${String(phone).replace(/\D/g, '')}@s.whatsapp.net`;
-        const imgRes = await fetch(imageUrl);
-        if (!imgRes.ok) {
-            throw new Error(`Gagal mengunduh file stiker (${imgRes.status}).`);
+        let stickerBuffer;
+        if (imageBase64) {
+            stickerBuffer = Buffer.from(imageBase64, 'base64');
+        } else {
+            const imgRes = await fetch(imageUrl);
+            if (!imgRes.ok) {
+                throw new Error(`Gagal mengunduh file stiker (${imgRes.status}).`);
+            }
+            stickerBuffer = Buffer.from(await imgRes.arrayBuffer());
         }
-        const stickerBuffer = Buffer.from(await imgRes.arrayBuffer());
 
         await sock.sendMessage(jid, {
             sticker: stickerBuffer,
         });
 
-        if (stickerType === 'audio' && audioUrl) {
-            const audRes = await fetch(audioUrl);
-            if (audRes.ok) {
-                const audioBuffer = Buffer.from(await audRes.arrayBuffer());
+        if (stickerType === 'audio' && (audioBase64 || audioUrl)) {
+            let audioBuffer = null;
+            if (audioBase64) {
+                audioBuffer = Buffer.from(audioBase64, 'base64');
+            } else {
+                const audRes = await fetch(audioUrl);
+                if (audRes.ok) {
+                    audioBuffer = Buffer.from(await audRes.arrayBuffer());
+                }
+            }
+            if (audioBuffer) {
                 await sock.sendMessage(jid, {
                     audio: audioBuffer,
                     mimetype: 'audio/ogg; codecs=opus',

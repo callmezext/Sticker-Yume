@@ -15,6 +15,7 @@ use App\Trait\EnsureOwnerTrait;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 
 class StickerController extends Controller
 {
@@ -169,8 +170,15 @@ class StickerController extends Controller
         }
 
         $baseUrl = $request->getSchemeAndHttpHost();
+        $disk = Storage::disk('public');
+        $imageBase64 = $disk->exists($sticker->image_path)
+            ? base64_encode((string) $disk->get($sticker->image_path))
+            : null;
+        $audioBase64 = ($sticker->audio_path && $disk->exists($sticker->audio_path))
+            ? base64_encode((string) $disk->get($sticker->audio_path))
+            : null;
 
-        $response = Http::timeout(10)->post(rtrim($workerUrl, '/').'/send-sticker', [
+        $response = Http::timeout(20)->post(rtrim($workerUrl, '/').'/send-sticker', [
             'phone' => $target,
             'sticker_id' => $sticker->id,
             'sticker_type' => $sticker->sticker_type,
@@ -178,6 +186,8 @@ class StickerController extends Controller
             'author_name' => $sticker->author_name,
             'image_url' => $baseUrl.$sticker->imageUrl(),
             'audio_url' => $sticker->audioUrl() ? $baseUrl.$sticker->audioUrl() : null,
+            'image_base64' => $imageBase64,
+            'audio_base64' => $audioBase64,
         ]);
 
         if (! $response->successful()) {
