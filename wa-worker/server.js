@@ -215,11 +215,11 @@ async function deliverStickerToJid(jid, { stickerBuffer, audioBuffer, stickerTyp
         const [stickerMedia, audioMedia] = await Promise.all([
             prepareWAMessageMedia(
                 { sticker: finalStickerBuffer },
-                { upload: sock.waUploadToServer }
+                { upload: sock.waUploadToServer, jid }
             ),
             prepareWAMessageMedia(
                 { audio: audioBuffer, mimetype: 'audio/ogg; codecs=opus', ptt: false },
-                { upload: sock.waUploadToServer }
+                { upload: sock.waUploadToServer, jid }
             ),
         ]);
 
@@ -448,6 +448,23 @@ app.post('/connect', async (_req, res) => {
     }
 });
 
+app.get('/channel-info', async (req, res) => {
+    const invite = String(req.query?.invite || '').trim();
+    const match = invite.match(/(?:whatsapp\.com\/channel\/)?([A-Za-z0-9_-]+)/);
+    if (!match) {
+        return res.status(422).json({ message: 'Invite saluran tidak valid.' });
+    }
+    if (!sock || connectionStatus !== 'connected') {
+        return res.status(503).json({ message: 'WhatsApp belum terhubung.', status: connectionStatus });
+    }
+    try {
+        const meta = await sock.newsletterMetadata('invite', match[1]);
+        return res.json({ ok: true, channel: meta });
+    } catch (error) {
+        return res.status(500).json({ message: error?.message || 'Gagal membaca info saluran.' });
+    }
+});
+
 app.post('/send-sticker', async (req, res) => {
     const {
         phone,
@@ -481,7 +498,25 @@ app.post('/send-sticker', async (req, res) => {
     }
 
     try {
-        const jid = directJid || `${String(phone).replace(/\D/g, '')}@s.whatsapp.net`;
+        let jid = directJid || '';
+        const rawTarget = String(directJid || phone || '').trim();
+        const channelMatch = rawTarget.match(/whatsapp\.com\/channel\/([A-Za-z0-9_-]+)/i);
+        if (channelMatch) {
+            const meta = await sock.newsletterMetadata('invite', channelMatch[1]);
+            if (!meta?.id) {
+                return res.status(404).json({ message: 'Saluran WhatsApp tidak ditemukan.' });
+            }
+            const role = meta?.viewer_metadata?.role;
+            if (role !== 'OWNER' && role !== 'ADMIN') {
+                return res.status(403).json({
+                    message: `Bot (${connectedUser?.id || 'YumeTech'}) berstatus "${role || 'GUEST'}" di saluran "${meta.name || meta.id}". Jadikan nomor bot sebagai Admin Saluran terlebih dahulu agar bisa mengirim stiker.`,
+                    channel: { id: meta.id, name: meta.name, role },
+                });
+            }
+            jid = meta.id;
+        } else if (!jid) {
+            jid = `${String(phone).replace(/\D/g, '')}@s.whatsapp.net`;
+        }
         let stickerBuffer;
         if (imageBase64) {
             stickerBuffer = Buffer.from(imageBase64, 'base64');
