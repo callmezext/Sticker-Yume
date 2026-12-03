@@ -378,6 +378,12 @@ async function ensureSocket() {
 
         sock.ev.on('creds.update', saveCreds);
 
+        sock.ws.on('CB:ack,class:message', (stanza) => {
+            if (stanza?.attrs?.error || stanza?.attrs?.from?.endsWith('@newsletter')) {
+                console.log('[WA ACK]', JSON.stringify(stanza.attrs));
+            }
+        });
+
         sock.ev.on('messages.upsert', async ({ messages, type }) => {
             if (type !== 'notify' || !Array.isArray(messages)) return;
             for (const msg of messages) {
@@ -459,7 +465,11 @@ app.get('/channel-info', async (req, res) => {
     }
     try {
         const meta = await sock.newsletterMetadata('invite', match[1]);
-        return res.json({ ok: true, channel: meta });
+        let jidMeta = null;
+        if (meta?.id) {
+            jidMeta = await sock.newsletterMetadata('jid', meta.id).catch(() => null);
+        }
+        return res.json({ ok: true, channel: jidMeta || meta });
     } catch (error) {
         return res.status(500).json({ message: error?.message || 'Gagal membaca info saluran.' });
     }
