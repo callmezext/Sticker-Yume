@@ -3,6 +3,7 @@ import pino from 'pino';
 import QRCode from 'qrcode';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import https from 'node:https';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -200,6 +201,148 @@ function injectExifIntoWebp(webpBuf, metadata) {
     }
 }
 
+const NEWSLETTER_MEDIA_PATH_MAP = {
+    image: '/newsletter/newsletter-image',
+    video: '/newsletter/newsletter-video',
+    document: '/newsletter/newsletter-document',
+    audio: '/newsletter/newsletter-audio',
+    sticker: '/newsletter/newsletter-image',
+    'thumbnail-link': '/newsletter/newsletter-thumbnail-link',
+};
+
+let cachedMediaConn = null;
+
+async function getNewsletterMediaConn(activeSock, forceRefresh = false) {
+    const now = Date.now();
+    if (!forceRefresh && cachedMediaConn && now - cachedMediaConn.fetchedAt < 5 * 60 * 1000) {
+        return cachedMediaConn;
+    }
+
+    const iqResult = await activeSock.query({
+        tag: 'iq',
+        attrs: { to: 's.whatsapp.net', xmlns: 'w:m', type: 'set' },
+        content: [{ tag: 'media_conn', attrs: {} }],
+    });
+
+    const mediaConnNode = Array.isArray(iqResult?.content)
+        ? iqResult.content.find((node) => node?.tag === 'media_conn')
+        : null;
+
+    if (!mediaConnNode?.attrs?.auth) {
+        throw new Error('Failed to fetch WhatsApp media_conn for newsletter upload');
+    }
+
+    const hosts = (mediaConnNode.content || [])
+        .filter((node) => node?.tag === 'host' && node?.attrs?.hostname)
+        .map((node) => node.attrs.hostname);
+
+    cachedMediaConn = {
+        auth: mediaConnNode.attrs.auth,
+        hosts,
+        fetchedAt: now,
+    };
+
+    return cachedMediaConn;
+}
+
+function uploadStreamToCdn(url, filePath, timeoutMs = 30000) {
+    return new Promise((resolve, reject) => {
+        const parsed = new URL(url);
+        const stat = fs.statSync(filePath);
+        const req = https.request(
+            {
+                hostname: parsed.hostname,
+                path: `${parsed.pathname}${parsed.search}`,
+                method: 'POST',
+                timeout: timeoutMs,
+                headers: {
+                    'Content-Type': 'application/octet-stream',
+                    'Content-Length': stat.size,
+                    Origin: 'https://web.whatsapp.com',
+                },
+            },
+            (res) => {
+                const chunks = [];
+                res.on('data', (chunk) => chunks.push(chunk));
+                res.on('end', () => {
+                    const body = Buffer.concat(chunks).toString('utf8');
+                    try {
+                        resolve(JSON.parse(body));
+                    } catch {
+                        resolve({ raw: body, statusCode: res.statusCode });
+                    }
+                });
+            }
+        );
+
+        req.on('error', reject);
+        req.on('timeout', () => {
+            req.destroy(new Error('Newsletter media upload timed out'));
+        });
+
+        fs.createReadStream(filePath).pipe(req);
+    });
+}
+
+function makeNewsletterUpload(activeSock) {
+    return async (filePath, { mediaType, fileEncSha256B64, timeoutMs }) => {
+        const routePath = NEWSLETTER_MEDIA_PATH_MAP[mediaType] || '/newsletter/newsletter-image';
+        const token = encodeURIComponent(
+            String(fileEncSha256B64 || '').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+        );
+
+        let mediaConn = await getNewsletterMediaConn(activeSock, false);
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+            for (const hostname of mediaConn.hosts) {
+                const auth = encodeURIComponent(mediaConn.auth);
+                const url = `https://${hostname}${routePath}/${token}?auth=${auth}&token=${token}`;
+                try {
+                    const result = await uploadStreamToCdn(url, filePath, timeoutMs || 30000);
+                    console.log('[WA Newsletter Upload]', mediaType, hostname, JSON.stringify(result));
+                    if (result?.url || result?.direct_path) {
+                        return {
+                            mediaUrl: result.url,
+                            directPath: result.direct_path,
+                            meta_hmac: result.meta_hmac,
+                            fbid: result.fbid,
+                            ts: result.ts,
+                            handle: result.handle,
+                        };
+                    }
+                } catch (err) {
+                    console.error('[WA Newsletter Upload Error]', mediaType, hostname, err?.message || err);
+                }
+            }
+            mediaConn = await getNewsletterMediaConn(activeSock, true);
+        }
+
+        throw new Error(`Newsletter media upload failed for ${mediaType}`);
+    };
+}
+
+function createNewsletterAckWaiter(messageId, timeoutMs = 4000) {
+    if (!sock?.ws) {
+        return null;
+    }
+
+    return new Promise((resolve) => {
+        const timer = setTimeout(() => {
+            sock.ws.off('CB:ack,class:message', onAck);
+            resolve(null);
+        }, timeoutMs);
+
+        function onAck(stanza) {
+            if (stanza?.attrs?.id === messageId) {
+                clearTimeout(timer);
+                sock.ws.off('CB:ack,class:message', onAck);
+                resolve(stanza.attrs);
+            }
+        }
+
+        sock.ws.on('CB:ack,class:message', onAck);
+    });
+}
+
 async function deliverStickerToJid(jid, { stickerBuffer, audioBuffer, stickerType, packName, authorName, emojis, packId, quotedMsg = null }) {
     const finalStickerBuffer = injectExifIntoWebp(stickerBuffer, {
         packId,
@@ -207,6 +350,8 @@ async function deliverStickerToJid(jid, { stickerBuffer, audioBuffer, stickerTyp
         authorName,
         emojis,
     });
+    const isNewsletter = jid.endsWith('@newsletter');
+    const uploader = isNewsletter ? makeNewsletterUpload(sock) : sock.waUploadToServer;
 
     if (audioBuffer && baileysMod?.prepareWAMessageMedia && baileysMod?.proto) {
         const { prepareWAMessageMedia, proto } = baileysMod;
@@ -215,11 +360,11 @@ async function deliverStickerToJid(jid, { stickerBuffer, audioBuffer, stickerTyp
         const [stickerMedia, audioMedia] = await Promise.all([
             prepareWAMessageMedia(
                 { sticker: finalStickerBuffer },
-                { upload: sock.waUploadToServer, jid }
+                { upload: uploader, jid }
             ),
             prepareWAMessageMedia(
                 { audio: audioBuffer, mimetype: 'audio/ogg; codecs=opus', ptt: false },
-                { upload: sock.waUploadToServer, jid }
+                { upload: uploader, jid }
             ),
         ]);
 
@@ -239,35 +384,36 @@ async function deliverStickerToJid(jid, { stickerBuffer, audioBuffer, stickerTyp
         pendingAudioStickers.set(key, audioMedia.audioMessage);
 
         const messageId = '3EB0' + crypto.randomBytes(9).toString('hex').toUpperCase();
-        const isNewsletter = jid.endsWith('@newsletter');
         const relayOpts = isNewsletter
             ? { messageId, additionalAttributes: { mediatype: 'sticker' } }
             : { messageId };
-
-        let ackPromise = null;
-        if (isNewsletter && sock?.ws) {
-            ackPromise = new Promise((resolve) => {
-                const timer = setTimeout(() => {
-                    sock.ws.off('CB:ack,class:message', onAck);
-                    resolve(null);
-                }, 4000);
-                function onAck(stanza) {
-                    if (stanza?.attrs?.id === messageId) {
-                        clearTimeout(timer);
-                        sock.ws.off('CB:ack,class:message', onAck);
-                        resolve(stanza.attrs);
-                    }
-                }
-                sock.ws.on('CB:ack,class:message', onAck);
-            });
-        }
+        const ackPromise = isNewsletter ? createNewsletterAckWaiter(messageId) : null;
 
         try {
-            await sock.relayMessage(
-                jid,
-                { stickerMessage: stickerMedia.stickerMessage },
-                relayOpts
-            );
+            if (isNewsletter) {
+                const bytes = proto.Message.encode({ stickerMessage: stickerMedia.stickerMessage }).finish();
+                await sock.sendNode({
+                    tag: 'message',
+                    attrs: {
+                        to: jid,
+                        id: messageId,
+                        type: 'media',
+                    },
+                    content: [
+                        {
+                            tag: 'plaintext',
+                            attrs: { mediatype: 'sticker' },
+                            content: bytes,
+                        },
+                    ],
+                });
+            } else {
+                await sock.relayMessage(
+                    jid,
+                    { stickerMessage: stickerMedia.stickerMessage },
+                    relayOpts
+                );
+            }
             if (ackPromise) {
                 const ack = await ackPromise;
                 if (ack?.error) {
@@ -279,6 +425,48 @@ async function deliverStickerToJid(jid, { stickerBuffer, audioBuffer, stickerTyp
         }
 
         return 'audio_sticker';
+    }
+
+    if (isNewsletter && baileysMod?.prepareWAMessageMedia && baileysMod?.proto) {
+        const { prepareWAMessageMedia, proto } = baileysMod;
+        const stickerMedia = await prepareWAMessageMedia(
+            { sticker: finalStickerBuffer },
+            { upload: uploader, jid }
+        );
+        const isAnimated = finalStickerBuffer.includes(Buffer.from('ANIM')) || stickerType === 'animated';
+        stickerMedia.stickerMessage.width = 512;
+        stickerMedia.stickerMessage.height = 512;
+        stickerMedia.stickerMessage.isAnimated = isAnimated;
+        stickerMedia.stickerMessage.stickerSentTs = Date.now();
+        stickerMedia.stickerMessage.isAvatar = false;
+        stickerMedia.stickerMessage.isAiSticker = false;
+        stickerMedia.stickerMessage.isLottie = false;
+
+        const messageId = '3EB0' + crypto.randomBytes(9).toString('hex').toUpperCase();
+        const ackPromise = createNewsletterAckWaiter(messageId);
+        const bytes = proto.Message.encode({ stickerMessage: stickerMedia.stickerMessage }).finish();
+        await sock.sendNode({
+            tag: 'message',
+            attrs: {
+                to: jid,
+                id: messageId,
+                type: 'media',
+            },
+            content: [
+                {
+                    tag: 'plaintext',
+                    attrs: { mediatype: 'sticker' },
+                    content: bytes,
+                },
+            ],
+        });
+        if (ackPromise) {
+            const ack = await ackPromise;
+            if (ack?.error) {
+                throw new Error(`WhatsApp Channel menolak stiker (ACK error ${ack.error}).`);
+            }
+        }
+        return 'sticker';
     }
 
     const opts = quotedMsg ? { quoted: quotedMsg } : undefined;

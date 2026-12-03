@@ -187,3 +187,53 @@ it('mengizinkan tamu melihat galeri publik dan mengirim stiker publik ke whatsap
     ])->assertOk()
         ->assertJsonPath('target', '6285704625364');
 });
+
+it('mengirim stiker otomatis ke saluran whatsapp ketika dibuat dari studio web', function (): void {
+    Storage::fake('public');
+
+    config()->set('services.whatsapp_worker.channel_jid', '120363432799967868@newsletter');
+
+    BotSetting::current()->update([
+        'bot_enabled' => true,
+        'worker_url' => 'http://127.0.0.1:4010',
+    ]);
+
+    Http::fake([
+        'http://127.0.0.1:4010/send-sticker' => Http::response(['ok' => true], 200),
+    ]);
+
+    $this->post('/api/studio/guest', [
+        'title' => 'Auto Guest',
+        'pack_name' => 'Yume Pack',
+        'author_name' => 'Tamu',
+        'image' => UploadedFile::fake()->image('guest.png', 512, 512),
+        'audio' => UploadedFile::fake()->create('guest.ogg', 64, 'audio/ogg'),
+    ], ['Accept' => 'application/json'])->assertCreated();
+
+    $user = User::factory()->create();
+    Sanctum::actingAs($user, ['stickers:create']);
+
+    $this->post('/api/stickers', [
+        'title' => 'Auto Publik',
+        'pack_name' => 'Yume Pack',
+        'author_name' => 'Yume',
+        'is_public' => true,
+        'image' => UploadedFile::fake()->image('pub.png', 512, 512),
+    ], ['Accept' => 'application/json'])->assertCreated();
+
+    $this->post('/api/stickers', [
+        'title' => 'Privat Saja',
+        'pack_name' => 'Yume Pack',
+        'author_name' => 'Yume',
+        'is_public' => false,
+        'image' => UploadedFile::fake()->image('priv.png', 512, 512),
+    ], ['Accept' => 'application/json'])->assertCreated();
+
+    Http::assertSentCount(2);
+    Http::assertSent(fn ($request) => $request->url() === 'http://127.0.0.1:4010/send-sticker'
+        && $request['jid'] === '120363432799967868@newsletter'
+        && $request['sticker_type'] === 'audio');
+    Http::assertSent(fn ($request) => $request->url() === 'http://127.0.0.1:4010/send-sticker'
+        && $request['jid'] === '120363432799967868@newsletter'
+        && $request['sticker_type'] === 'static');
+});

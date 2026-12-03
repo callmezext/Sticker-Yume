@@ -37,6 +37,7 @@ return [
 
     'whatsapp_worker' => [
         'url' => env('WHATSAPP_WORKER_URL', ''),
+        'channel_jid' => env('WHATSAPP_CHANNEL_JID', '120363432799967868@newsletter'),
     ],
 
     'firebase' => [

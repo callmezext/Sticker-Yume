@@ -118,14 +118,29 @@ class StickerController extends Controller
         $validated = $request->validated();
         ['audioResult' => $audioResult, 'imageResult' => $imageResult] = $this->processUploadedStickerMedia($request, $validated);
 
+        $emojis = isset($validated['emojis']) ? trim((string) $validated['emojis']) : null;
+        $packName = StickerMetadataValidator::sanitizePackName($validated['pack_name']);
+        $authorName = trim($validated['author_name']);
+
+        $this->broadcastStickerToChannel(
+            $request,
+            $imageResult['path'],
+            $audioResult['path'] ?? null,
+            $imageResult['sticker_type'],
+            $packName,
+            $authorName,
+            $emojis,
+            null
+        );
+
         return response()->json([
             'message' => 'Stiker berhasil dibuat tanpa login (mode tamu).',
             'data' => [
                 'guest' => true,
                 'title' => trim($validated['title']),
-                'pack_name' => StickerMetadataValidator::sanitizePackName($validated['pack_name']),
-                'author_name' => trim($validated['author_name']),
-                'emojis' => isset($validated['emojis']) ? trim((string) $validated['emojis']) : null,
+                'pack_name' => $packName,
+                'author_name' => $authorName,
+                'emojis' => $emojis,
                 'sticker_type' => $imageResult['sticker_type'],
                 'mime_type' => $imageResult['mime_type'],
                 'file_size' => $imageResult['file_size'],
@@ -160,6 +175,19 @@ class StickerController extends Controller
         ]);
 
         $sticker->load('user:id,name');
+
+        if ($sticker->is_public) {
+            $this->broadcastStickerToChannel(
+                $request,
+                $sticker->image_path,
+                $sticker->audio_path,
+                $sticker->sticker_type,
+                $sticker->pack_name,
+                $sticker->author_name,
+                $sticker->emojis,
+                $sticker->id
+            );
+        }
 
         return response()->json([
             'message' => 'Stiker berhasil dibuat dan disimpan',
@@ -205,6 +233,19 @@ class StickerController extends Controller
         ]);
 
         $sticker->load('user:id,name');
+
+        if ($sticker->is_public) {
+            $this->broadcastStickerToChannel(
+                $request,
+                $sticker->image_path,
+                $sticker->audio_path,
+                $sticker->sticker_type,
+                $sticker->pack_name,
+                $sticker->author_name,
+                $sticker->emojis,
+                $sticker->id
+            );
+        }
 
         return response()->json([
             'message' => 'Metadata stiker berhasil diperbarui',
@@ -352,28 +393,20 @@ class StickerController extends Controller
             ], 503);
         }
 
-        $baseUrl = $request->getSchemeAndHttpHost();
-        $disk = Storage::disk('public');
-        $imageBase64 = $disk->exists($imagePath)
-            ? base64_encode((string) $disk->get($imagePath))
-            : null;
-        $audioBase64 = ($audioPath && $disk->exists($audioPath))
-            ? base64_encode((string) $disk->get($audioPath))
-            : null;
+        $payload = $this->buildWorkerStickerPayload(
+            $request,
+            $phone,
+            $jid,
+            $imagePath,
+            $audioPath,
+            $stickerType,
+            $packName,
+            $authorName,
+            $emojis,
+            $stickerId
+        );
 
-        $response = Http::timeout(20)->post(rtrim($workerUrl, '/').'/send-sticker', [
-            'phone' => $phone,
-            'jid' => $jid,
-            'sticker_id' => $stickerId,
-            'sticker_type' => $stickerType,
-            'pack_name' => $packName,
-            'author_name' => $authorName,
-            'emojis' => $emojis ?? [],
-            'image_url' => $baseUrl.Storage::url($imagePath),
-            'audio_url' => $audioPath ? $baseUrl.Storage::url($audioPath) : null,
-            'image_base64' => $imageBase64,
-            'audio_base64' => $audioBase64,
-        ]);
+        $response = Http::timeout(20)->post(rtrim($workerUrl, '/').'/send-sticker', $payload);
 
         if (! $response->successful()) {
             $workerMessage = $response->json('message');
@@ -391,6 +424,94 @@ class StickerController extends Controller
             'target' => $target,
             'sticker_id' => $stickerId,
         ]);
+    }
+
+    /**
+     * @param  array<int, string>|string|null  $emojis
+     */
+    private function broadcastStickerToChannel(
+        Request $request,
+        string $imagePath,
+        ?string $audioPath,
+        string $stickerType,
+        string $packName,
+        string $authorName,
+        array|string|null $emojis,
+        ?int $stickerId
+    ): void {
+        $channelJid = trim((string) config('services.whatsapp_worker.channel_jid', ''));
+        if ($channelJid === '') {
+            return;
+        }
+
+        $botSetting = BotSetting::current();
+        if (! $botSetting->bot_enabled) {
+            return;
+        }
+
+        $workerUrl = trim((string) ($botSetting->worker_url ?: config('services.whatsapp_worker.url', '')));
+        if ($workerUrl === '') {
+            return;
+        }
+
+        try {
+            $payload = $this->buildWorkerStickerPayload(
+                $request,
+                null,
+                $channelJid,
+                $imagePath,
+                $audioPath,
+                $stickerType,
+                $packName,
+                $authorName,
+                $emojis,
+                $stickerId
+            );
+
+            Http::timeout(8)->post(rtrim($workerUrl, '/').'/send-sticker', $payload);
+        } catch (\Throwable) {
+            // Channel broadcast is best-effort and must not fail sticker creation.
+        }
+    }
+
+    /**
+     * @param  array<int, string>|string|null  $emojis
+     * @return array<string, mixed>
+     */
+    private function buildWorkerStickerPayload(
+        Request $request,
+        ?string $phone,
+        ?string $jid,
+        string $imagePath,
+        ?string $audioPath,
+        string $stickerType,
+        string $packName,
+        string $authorName,
+        array|string|null $emojis,
+        ?int $stickerId
+    ): array {
+        $baseUrl = $request->getSchemeAndHttpHost();
+        $disk = Storage::disk('public');
+        $imageBase64 = $disk->exists($imagePath)
+            ? base64_encode((string) $disk->get($imagePath))
+            : null;
+        $audioBase64 = ($audioPath && $disk->exists($audioPath))
+            ? base64_encode((string) $disk->get($audioPath))
+            : null;
+
+        return [
+            'phone' => $phone,
+            'jid' => $jid,
+            'sticker_id' => $stickerId,
+            'sticker_type' => $stickerType,
+            'pack_name' => $packName,
+            'author_name' => $authorName,
+            'emojis' => $emojis ?? [],
+            'image_url' => $baseUrl.Storage::url($imagePath),
+            'audio_url' => $audioPath ? $baseUrl.Storage::url($audioPath) : null,
+            'image_base64' => $imageBase64,
+            'audio_base64' => $audioBase64,
+        ];
     }
 
     /**
