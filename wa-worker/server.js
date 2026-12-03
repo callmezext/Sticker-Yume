@@ -239,13 +239,41 @@ async function deliverStickerToJid(jid, { stickerBuffer, audioBuffer, stickerTyp
         pendingAudioStickers.set(key, audioMedia.audioMessage);
 
         const messageId = '3EB0' + crypto.randomBytes(9).toString('hex').toUpperCase();
+        const isNewsletter = jid.endsWith('@newsletter');
+        const relayOpts = isNewsletter
+            ? { messageId, additionalAttributes: { mediatype: 'sticker' } }
+            : { messageId };
+
+        let ackPromise = null;
+        if (isNewsletter && sock?.ws) {
+            ackPromise = new Promise((resolve) => {
+                const timer = setTimeout(() => {
+                    sock.ws.off('CB:ack,class:message', onAck);
+                    resolve(null);
+                }, 4000);
+                function onAck(stanza) {
+                    if (stanza?.attrs?.id === messageId) {
+                        clearTimeout(timer);
+                        sock.ws.off('CB:ack,class:message', onAck);
+                        resolve(stanza.attrs);
+                    }
+                }
+                sock.ws.on('CB:ack,class:message', onAck);
+            });
+        }
 
         try {
             await sock.relayMessage(
                 jid,
                 { stickerMessage: stickerMedia.stickerMessage },
-                { messageId }
+                relayOpts
             );
+            if (ackPromise) {
+                const ack = await ackPromise;
+                if (ack?.error) {
+                    throw new Error(`WhatsApp Channel menolak stiker suara (ACK error ${ack.error}).`);
+                }
+            }
         } finally {
             pendingAudioStickers.delete(key);
         }
