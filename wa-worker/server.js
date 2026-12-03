@@ -506,13 +506,6 @@ app.post('/send-sticker', async (req, res) => {
             if (!meta?.id) {
                 return res.status(404).json({ message: 'Saluran WhatsApp tidak ditemukan.' });
             }
-            const role = meta?.viewer_metadata?.role;
-            if (role !== 'OWNER' && role !== 'ADMIN') {
-                return res.status(403).json({
-                    message: `Bot (${connectedUser?.id || 'YumeTech'}) berstatus "${role || 'GUEST'}" di saluran "${meta.name || meta.id}". Jadikan nomor bot sebagai Admin Saluran terlebih dahulu agar bisa mengirim stiker.`,
-                    channel: { id: meta.id, name: meta.name, role },
-                });
-            }
             jid = meta.id;
         } else if (!jid) {
             jid = `${String(phone).replace(/\D/g, '')}@s.whatsapp.net`;
