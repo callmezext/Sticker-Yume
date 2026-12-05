@@ -10,6 +10,8 @@ import {
     isFirebaseConfigured,
 } from './firebase';
 
+const DEFAULT_WATERMARK_AUTHOR = 'https://sticker.yume.tech';
+
 const STORAGE_KEYS = {
     theme: 'yume_sticker_theme',
     lang: 'yume_sticker_lang',
@@ -33,7 +35,7 @@ const I18N = {
         nav_donate: 'Donasi',
         nav_admin: 'Admin',
         studio_title: 'Buat stiker WhatsApp',
-        studio_sub: 'Ubah gambar, GIF, atau video pendek 5 detik menjadi stiker 512x512 WebP atau stiker bersuara.',
+        studio_sub: 'Ubah gambar, GIF, atau video pendek {max} detik menjadi stiker 512x512 WebP atau stiker bersuara.',
         gallery_title: 'Galeri stiker',
         gallery_sub: 'Putar audio, unduh .webp, ubah metadata, atau kirim ke WhatsApp.',
         account_title: 'Akun Anda',
@@ -54,7 +56,7 @@ const I18N = {
         nav_donate: 'Donate',
         nav_admin: 'Admin',
         studio_title: 'Create WhatsApp sticker',
-        studio_sub: 'Convert images, GIFs, or 5-second clips into 512x512 WebP or sound stickers.',
+        studio_sub: 'Convert images, GIFs, or {max}-second clips into 512x512 WebP or sound stickers.',
         gallery_title: 'Sticker gallery',
         gallery_sub: 'Preview audio, download .webp, edit metadata, or send to WhatsApp.',
         account_title: 'Your Account',
@@ -127,7 +129,7 @@ function yumeSticker() {
         createForm: {
             title: '',
             pack_name: 'Yume Pack',
-            author_name: '',
+            author_name: DEFAULT_WATERMARK_AUTHOR,
             emojis: '',
             aspect_mode: 'square',
             is_public: true,
@@ -136,7 +138,13 @@ function yumeSticker() {
         mediaFile: null,
         mediaPreviewUrl: '',
         mediaIsVideo: false,
+        mediaDurationMs: 0,
+        mediaStartMs: 0,
+        mediaEndMs: 0,
         audioMode: 'file',
+        audioDurationTotalMs: 0,
+        audioStartMs: 0,
+        audioEndMs: 0,
         audioFile: null,
         audioPreviewUrl: '',
         vnRecording: false,
@@ -158,12 +166,13 @@ function yumeSticker() {
         adminQr: '',
         adminQrTimer: null,
         adminStats: { total_users: 0, total_stickers: 0 },
+        maxDurationSeconds: Math.max(1, Math.min(10, Number(window.__YUME_CONFIG__?.maxDurationSeconds) || 10)),
         botForm: {
             bot_name: 'YUME WA Bot',
             bot_phone: '6285713150253',
             bot_enabled: false,
             worker_url: '',
-            max_duration_seconds: 5,
+            max_duration_seconds: Math.max(1, Math.min(10, Number(window.__YUME_CONFIG__?.maxDurationSeconds) || 10)),
             allow_public_gallery: true,
             connection_status: 'disconnected',
             last_connected_at: null,
@@ -235,8 +244,10 @@ function yumeSticker() {
                 if (defs?.pack_name) {
                     this.createForm.pack_name = defs.pack_name;
                 }
-                if (defs?.author_name) {
+                if (defs?.author_name && this.isAdmin()) {
                     this.createForm.author_name = defs.author_name;
+                } else {
+                    this.createForm.author_name = DEFAULT_WATERMARK_AUTHOR;
                 }
                 const savedGuest = JSON.parse(localStorage.getItem(STORAGE_KEYS.guestStickers) || '[]');
                 if (Array.isArray(savedGuest)) {
@@ -292,6 +303,13 @@ function yumeSticker() {
             return this.user?.role === 'admin';
         },
 
+        adminWatermarkChatUrl() {
+            const raw = String(this.botForm.bot_phone || window.__YUME_CONFIG__?.botPhone || '6285713150253').replace(/\D+/g, '') || '6285713150253';
+            const phone = raw.startsWith('0') ? `62${raw.slice(1)}` : raw;
+            const msg = encodeURIComponent('Halo Admin YUME STICKER, saya ingin mengajukan perubahan watermark author stiker.');
+            return `https://wa.me/${phone}?text=${msg}`;
+        },
+
         switchTab(nextTab) {
             const order = ['studio', 'gallery', 'account', 'donate', 'admin'];
             const fromIdx = order.indexOf(this.activeTab);
@@ -335,7 +353,8 @@ function yumeSticker() {
         },
 
         t(key) {
-            return I18N[this.lang]?.[key] || I18N.id[key] || key;
+            const text = I18N[this.lang]?.[key] || I18N.id[key] || key;
+            return text.replaceAll('{max}', String(this.maxDurationSeconds));
         },
 
         initials(name) {
@@ -428,7 +447,14 @@ function yumeSticker() {
             this.mode = data.mode || 'manage';
             this.abilities = data.abilities || [];
             this.user = data.user || null;
-            this.createForm.author_name = this.user?.name || '';
+            if (!this.createForm.pack_name || this.createForm.pack_name === 'Yume Pack') {
+                this.createForm.pack_name = this.user?.name || 'Yume Pack';
+            }
+            if (!this.isAdmin()) {
+                this.createForm.author_name = DEFAULT_WATERMARK_AUTHOR;
+            } else if (!this.createForm.author_name) {
+                this.createForm.author_name = DEFAULT_WATERMARK_AUTHOR;
+            }
             this.persistSession();
 
             this.loginForm.password = '';
@@ -723,8 +749,13 @@ function yumeSticker() {
             }
             this.user = profileRes.data.user || this.user;
             this.abilities = profileRes.data.abilities || this.abilities;
-            if (!this.createForm.author_name) {
-                this.createForm.author_name = this.user?.name || '';
+            if ((!this.createForm.pack_name || this.createForm.pack_name === 'Yume Pack') && this.user?.name) {
+                this.createForm.pack_name = this.user.name;
+            }
+            if (!this.isAdmin()) {
+                this.createForm.author_name = DEFAULT_WATERMARK_AUTHOR;
+            } else if (!this.createForm.author_name) {
+                this.createForm.author_name = DEFAULT_WATERMARK_AUTHOR;
             }
             this.persistSession();
             await this.fetchStickers();
@@ -769,12 +800,29 @@ function yumeSticker() {
             const file = event.target.files?.[0] || null;
             this.mediaFile = file;
             this.mediaIsVideo = Boolean(file && file.type.startsWith('video/'));
+            this.mediaDurationMs = 0;
+            this.mediaStartMs = 0;
+            this.mediaEndMs = 0;
             if (this.mediaPreviewUrl) {
                 URL.revokeObjectURL(this.mediaPreviewUrl);
                 this.mediaPreviewUrl = '';
             }
             if (file) {
-                this.mediaPreviewUrl = URL.createObjectURL(file);
+                const url = URL.createObjectURL(file);
+                this.mediaPreviewUrl = url;
+                if (this.mediaIsVideo) {
+                    const probe = document.createElement('video');
+                    probe.preload = 'metadata';
+                    probe.src = url;
+                    probe.addEventListener('loadedmetadata', () => {
+                        if (Number.isFinite(probe.duration) && probe.duration > 0) {
+                            const totalMs = Math.max(200, Math.round(probe.duration * 1000));
+                            this.mediaDurationMs = totalMs;
+                            this.mediaStartMs = 0;
+                            this.mediaEndMs = Math.min(totalMs, this.maxDurationSeconds * 1000);
+                        }
+                    });
+                }
             }
         },
 
@@ -783,9 +831,12 @@ function yumeSticker() {
             this.setPickedAudio(file);
         },
 
-        setPickedAudio(file) {
+        setPickedAudio(file, fallbackDurationMs = 0) {
             this.audioFile = file;
             this.createForm.audio_duration_ms = null;
+            this.audioDurationTotalMs = 0;
+            this.audioStartMs = 0;
+            this.audioEndMs = 0;
             if (this.audioPreviewUrl) {
                 URL.revokeObjectURL(this.audioPreviewUrl);
                 this.audioPreviewUrl = '';
@@ -793,12 +844,146 @@ function yumeSticker() {
             if (file) {
                 const url = URL.createObjectURL(file);
                 this.audioPreviewUrl = url;
+                const applyDuration = (totalMs) => {
+                    const safeTotal = Math.max(200, Math.round(totalMs));
+                    this.audioDurationTotalMs = safeTotal;
+                    this.audioStartMs = 0;
+                    this.audioEndMs = Math.min(safeTotal, this.maxDurationSeconds * 1000);
+                    this.createForm.audio_duration_ms = Math.max(200, this.audioEndMs - this.audioStartMs);
+                };
                 const probe = new Audio(url);
                 probe.addEventListener('loadedmetadata', () => {
-                    if (Number.isFinite(probe.duration)) {
-                        this.createForm.audio_duration_ms = Math.min(Math.round(probe.duration * 1000), 5000);
+                    if (Number.isFinite(probe.duration) && probe.duration > 0) {
+                        applyDuration(probe.duration * 1000);
+                    } else if (fallbackDurationMs > 0) {
+                        applyDuration(fallbackDurationMs);
                     }
                 });
+                if (fallbackDurationMs > 0) {
+                    applyDuration(fallbackDurationMs);
+                }
+            }
+        },
+
+        formatTrimTime(ms) {
+            const safeMs = Math.max(0, Number(ms) || 0);
+            const totalSec = safeMs / 1000;
+            const mins = Math.floor(totalSec / 60);
+            const secs = (totalSec % 60).toFixed(1).padStart(4, '0');
+            return `${String(mins).padStart(2, '0')}:${secs}`;
+        },
+
+        trimConfig(kind) {
+            return kind === 'media'
+                ? { totalKey: 'mediaDurationMs', startKey: 'mediaStartMs', endKey: 'mediaEndMs', ref: 'studioVideoPreview' }
+                : { totalKey: 'audioDurationTotalMs', startKey: 'audioStartMs', endKey: 'audioEndMs', ref: 'studioAudioPreview' };
+        },
+
+        updateTrim(kind, changed, rawMs) {
+            const cfg = this.trimConfig(kind);
+            const totalMs = Number(this[cfg.totalKey]) || 0;
+            if (totalMs <= 0) {
+                return;
+            }
+            const maxSpan = this.maxDurationSeconds * 1000;
+            const minSpan = Math.min(200, totalMs);
+            let start = Number(this[cfg.startKey]) || 0;
+            let end = Number(this[cfg.endKey]) || Math.min(totalMs, maxSpan);
+
+            if (changed === 'start') {
+                start = Math.max(0, Math.min(Math.round(Number(rawMs) || 0), totalMs - minSpan));
+                if (end - start < minSpan) {
+                    end = Math.min(totalMs, start + minSpan);
+                }
+                if (end - start > maxSpan) {
+                    end = Math.min(totalMs, start + maxSpan);
+                }
+                start = Math.max(0, Math.min(start, end - minSpan));
+            } else {
+                end = Math.min(totalMs, Math.max(Math.round(Number(rawMs) || 0), minSpan));
+                if (end - start < minSpan) {
+                    start = Math.max(0, end - minSpan);
+                }
+                if (end - start > maxSpan) {
+                    start = Math.max(0, end - maxSpan);
+                }
+                end = Math.min(totalMs, Math.max(end, start + minSpan));
+            }
+
+            this[cfg.startKey] = start;
+            this[cfg.endKey] = end;
+
+            if (kind === 'audio') {
+                this.createForm.audio_duration_ms = Math.max(200, Math.min(end - start, maxSpan));
+            }
+
+            const el = this.$refs?.[cfg.ref];
+            if (el) {
+                const targetSec = (changed === 'end' ? Math.max(start, end - 800) : start) / 1000;
+                if (Number.isFinite(targetSec)) {
+                    el.currentTime = targetSec;
+                }
+            }
+        },
+
+        setTrimSeconds(kind, edge, rawSeconds) {
+            const parsed = Number.parseFloat(String(rawSeconds).replace(',', '.'));
+            if (!Number.isFinite(parsed)) {
+                return;
+            }
+            this.updateTrim(kind, edge, Math.round(parsed * 1000));
+        },
+
+        resetTrim(kind) {
+            const cfg = this.trimConfig(kind);
+            const totalMs = Number(this[cfg.totalKey]) || 0;
+            if (totalMs <= 0) {
+                return;
+            }
+            this[cfg.startKey] = 0;
+            this[cfg.endKey] = Math.min(totalMs, this.maxDurationSeconds * 1000);
+            if (kind === 'audio') {
+                this.createForm.audio_duration_ms = Math.max(200, this.audioEndMs);
+            }
+            const el = this.$refs?.[cfg.ref];
+            if (el) {
+                el.currentTime = 0;
+            }
+        },
+
+        previewTrim(kind) {
+            const cfg = this.trimConfig(kind);
+            const el = this.$refs?.[cfg.ref];
+            if (!el) {
+                return;
+            }
+            const startMs = Number(this[cfg.startKey]) || 0;
+            el.currentTime = startMs / 1000;
+            el.play().catch(() => {});
+        },
+
+        onPreviewTimeUpdate(kind, event) {
+            const el = event?.target;
+            if (!el) {
+                return;
+            }
+            const cfg = this.trimConfig(kind);
+            const totalMs = Number(this[cfg.totalKey]) || 0;
+            if (totalMs <= 0) {
+                return;
+            }
+            const startMs = Number(this[cfg.startKey]) || 0;
+            const endMs = Number(this[cfg.endKey]) || totalMs;
+            const curMs = el.currentTime * 1000;
+            if (curMs < Math.max(0, startMs - 150)) {
+                el.currentTime = startMs / 1000;
+            } else if (curMs >= endMs) {
+                if (kind === 'media') {
+                    el.currentTime = startMs / 1000;
+                } else {
+                    el.pause();
+                    el.currentTime = startMs / 1000;
+                }
             }
         },
 
@@ -841,8 +1026,9 @@ function yumeSticker() {
                     const ext = mimeType.includes('ogg') ? 'ogg' : 'webm';
                     const blob = new Blob(this.vnChunks, { type: mimeType });
                     const vnFile = new File([blob], `voice-note-${Date.now()}.${ext}`, { type: mimeType });
-                    this.setPickedAudio(vnFile);
-                    this.createForm.audio_duration_ms = Math.max(500, Math.min(this.vnElapsedMs || 1000, 5000));
+                    const recordedMs = Math.max(500, this.vnElapsedMs || 1000);
+                    this.setPickedAudio(vnFile, recordedMs);
+                    this.createForm.audio_duration_ms = Math.max(500, Math.min(recordedMs, this.maxDurationSeconds * 1000));
                     this.vnRecording = false;
                     if (this.vnTimer) {
                         clearInterval(this.vnTimer);
@@ -855,7 +1041,7 @@ function yumeSticker() {
                 const startedAt = Date.now();
                 this.vnTimer = setInterval(() => {
                     this.vnElapsedMs = Date.now() - startedAt;
-                    if (this.vnElapsedMs >= 5000) {
+                    if (this.vnElapsedMs >= this.maxDurationSeconds * 1000) {
                         this.stopVnRecording();
                     }
                 }, 100);
@@ -883,7 +1069,8 @@ function yumeSticker() {
             const fd = new FormData();
             fd.append('title', this.createForm.title);
             fd.append('pack_name', this.createForm.pack_name);
-            fd.append('author_name', this.createForm.author_name || this.user?.name || 'Yume');
+            const effectiveAuthor = this.isAdmin() ? (this.createForm.author_name || DEFAULT_WATERMARK_AUTHOR) : DEFAULT_WATERMARK_AUTHOR;
+            fd.append('author_name', effectiveAuthor);
             if (this.createForm.emojis) {
                 fd.append('emojis', this.createForm.emojis);
             }
@@ -891,9 +1078,17 @@ function yumeSticker() {
             fd.append('is_public', this.createForm.is_public ? '1' : '0');
             if (this.mediaFile) {
                 fd.append('image', this.mediaFile);
+                if (this.mediaIsVideo && this.mediaDurationMs > 0) {
+                    fd.append('media_start_ms', String(this.mediaStartMs));
+                    fd.append('media_end_ms', String(this.mediaEndMs));
+                }
             }
             if (this.audioFile) {
                 fd.append('audio', this.audioFile);
+                if (this.audioDurationTotalMs > 0) {
+                    fd.append('audio_start_ms', String(this.audioStartMs));
+                    fd.append('audio_end_ms', String(this.audioEndMs));
+                }
                 if (this.createForm.audio_duration_ms) {
                     fd.append('audio_duration_ms', String(this.createForm.audio_duration_ms));
                 }
@@ -910,8 +1105,8 @@ function yumeSticker() {
             }
 
             const keptAspect = this.createForm.aspect_mode || 'square';
-            const keptPack = this.createForm.pack_name || 'Yume Pack';
-            const keptAuthor = this.createForm.author_name || this.user?.name || '';
+            const keptPack = this.createForm.pack_name || this.user?.name || 'Yume Pack';
+            const keptAuthor = this.isAdmin() ? (this.createForm.author_name || DEFAULT_WATERMARK_AUTHOR) : DEFAULT_WATERMARK_AUTHOR;
             localStorage.setItem(STORAGE_KEYS.aspectMode, keptAspect);
             localStorage.setItem(STORAGE_KEYS.studioDefaults, JSON.stringify({ pack_name: keptPack, author_name: keptAuthor }));
 
@@ -938,6 +1133,9 @@ function yumeSticker() {
             this.mediaFile = null;
             this.mediaPreviewUrl = '';
             this.mediaIsVideo = false;
+            this.mediaDurationMs = 0;
+            this.mediaStartMs = 0;
+            this.mediaEndMs = 0;
             this.clearAudio();
             const mediaInput = document.getElementById('st-image');
             if (mediaInput) {
@@ -967,6 +1165,7 @@ function yumeSticker() {
             }
             if (res.data?.data) {
                 this.botForm = { ...this.botForm, ...res.data.data };
+                this.maxDurationSeconds = Math.max(1, Math.min(10, Number(this.botForm.max_duration_seconds) || 10));
                 if (!this.botForm.worker_url) {
                     this.botForm.worker_url = 'http://127.0.0.1:4010';
                 }
@@ -1026,6 +1225,7 @@ function yumeSticker() {
                 return;
             }
             this.botForm = { ...this.botForm, ...res.data.data };
+            this.maxDurationSeconds = Math.max(1, Math.min(10, Number(this.botForm.max_duration_seconds) || 10));
             this.adminSuccess = res.data?.message || 'Pengaturan disimpan.';
             this.notify(this.adminSuccess, 'ok');
         },
@@ -1091,7 +1291,7 @@ function yumeSticker() {
             this.editForm = {
                 title: sticker.title || '',
                 pack_name: sticker.pack_name || '',
-                author_name: sticker.author_name || '',
+                author_name: this.isAdmin() ? (sticker.author_name || DEFAULT_WATERMARK_AUTHOR) : DEFAULT_WATERMARK_AUTHOR,
                 emojis: sticker.emojis || '',
                 is_public: Boolean(sticker.is_public),
             };
@@ -1227,7 +1427,7 @@ function yumeSticker() {
                     audio_path: this.sendTarget.audio_path,
                     sticker_type: this.sendTarget.sticker_type,
                     pack_name: this.sendTarget.pack_name,
-                    author_name: this.sendTarget.author_name,
+                    author_name: this.isAdmin() ? (this.sendTarget.author_name || DEFAULT_WATERMARK_AUTHOR) : DEFAULT_WATERMARK_AUTHOR,
                 });
             } else {
                 const sendPath = this.token

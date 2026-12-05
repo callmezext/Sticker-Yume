@@ -11,6 +11,7 @@ use App\Models\Sticker;
 use App\Services\StickerMediaProcessor;
 use App\Support\StickerMetadataValidator;
 use App\Support\StickerOwnership;
+use App\Support\UserRoleResolver;
 use App\Trait\EnsureOwnerTrait;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -120,7 +121,7 @@ class StickerController extends Controller
 
         $emojis = isset($validated['emojis']) ? trim((string) $validated['emojis']) : null;
         $packName = StickerMetadataValidator::sanitizePackName($validated['pack_name']);
-        $authorName = trim($validated['author_name']);
+        $authorName = StickerMetadataValidator::DEFAULT_AUTHOR_WATERMARK;
 
         $this->broadcastStickerToChannel(
             $request,
@@ -163,7 +164,7 @@ class StickerController extends Controller
             'user_id' => $request->user()->id,
             'title' => trim($validated['title']),
             'pack_name' => StickerMetadataValidator::sanitizePackName($validated['pack_name']),
-            'author_name' => trim($validated['author_name']),
+            'author_name' => $this->resolveAuthorWatermark($request->user(), $validated['author_name'] ?? null),
             'emojis' => isset($validated['emojis']) ? trim((string) $validated['emojis']) : null,
             'sticker_type' => $imageResult['sticker_type'],
             'image_path' => $imageResult['path'],
@@ -203,14 +204,23 @@ class StickerController extends Controller
     {
         $mediaFile = $request->file('image');
         $audioFile = $request->file('audio');
+        $mediaStartMs = isset($validated['media_start_ms']) ? (int) $validated['media_start_ms'] : null;
+        $mediaEndMs = isset($validated['media_end_ms']) ? (int) $validated['media_end_ms'] : null;
+        $audioStartMs = isset($validated['audio_start_ms']) ? (int) $validated['audio_start_ms'] : null;
+        $audioEndMs = isset($validated['audio_end_ms']) ? (int) $validated['audio_end_ms'] : null;
 
         $audioResult = $audioFile !== null
-            ? $this->mediaProcessor->storeAudio($audioFile, isset($validated['audio_duration_ms']) ? (int) $validated['audio_duration_ms'] : null)
-            : $this->mediaProcessor->extractAudioFromVideo($mediaFile);
+            ? $this->mediaProcessor->storeAudio(
+                $audioFile,
+                isset($validated['audio_duration_ms']) ? (int) $validated['audio_duration_ms'] : null,
+                $audioStartMs,
+                $audioEndMs
+            )
+            : $this->mediaProcessor->extractAudioFromVideo($mediaFile, $mediaStartMs, $mediaEndMs);
 
         $hasAudio = $audioResult !== null;
         $aspectMode = (string) ($validated['aspect_mode'] ?? 'square');
-        $imageResult = $this->mediaProcessor->storeImage($mediaFile, $hasAudio, $aspectMode);
+        $imageResult = $this->mediaProcessor->storeImage($mediaFile, $hasAudio, $aspectMode, $mediaStartMs, $mediaEndMs);
 
         return [
             'audioResult' => $audioResult,
@@ -227,7 +237,7 @@ class StickerController extends Controller
         $sticker->update([
             'title' => trim($validated['title']),
             'pack_name' => StickerMetadataValidator::sanitizePackName($validated['pack_name']),
-            'author_name' => trim($validated['author_name']),
+            'author_name' => $this->resolveAuthorWatermark($request->user(), $validated['author_name'] ?? null),
             'emojis' => isset($validated['emojis']) ? trim((string) $validated['emojis']) : null,
             'is_public' => array_key_exists('is_public', $validated) ? (bool) $validated['is_public'] : $sticker->is_public,
         ]);
@@ -353,7 +363,7 @@ class StickerController extends Controller
             $audioPath,
             (string) ($validated['sticker_type'] ?? ($audioPath ? 'audio' : 'static')),
             (string) ($validated['pack_name'] ?? 'Yume Pack'),
-            (string) ($validated['author_name'] ?? 'YUME STICKER'),
+            StickerMetadataValidator::DEFAULT_AUTHOR_WATERMARK,
             [],
             null
         );
@@ -406,7 +416,7 @@ class StickerController extends Controller
             $stickerId
         );
 
-        $response = Http::timeout(20)->post(rtrim($workerUrl, '/').'/send-sticker', $payload);
+        $response = Http::timeout(45)->post(rtrim($workerUrl, '/').'/send-sticker', $payload);
 
         if (! $response->successful()) {
             $workerMessage = $response->json('message');
@@ -468,7 +478,8 @@ class StickerController extends Controller
                 $stickerId
             );
 
-            Http::timeout(8)->post(rtrim($workerUrl, '/').'/send-sticker', $payload);
+            $payload['async'] = true;
+            Http::timeout(3)->post(rtrim($workerUrl, '/').'/send-sticker', $payload);
         } catch (\Throwable) {
             // Channel broadcast is best-effort and must not fail sticker creation.
         }
@@ -517,6 +528,18 @@ class StickerController extends Controller
     /**
      * @return array<string, mixed>
      */
+    private function resolveAuthorWatermark(?\App\Models\User $user, ?string $submittedAuthor): string
+    {
+        if (UserRoleResolver::isAdmin($user)) {
+            $cleaned = trim((string) $submittedAuthor);
+            if ($cleaned !== '') {
+                return $cleaned;
+            }
+        }
+
+        return StickerMetadataValidator::DEFAULT_AUTHOR_WATERMARK;
+    }
+
     private function formatSticker(Sticker $sticker, int $viewerId): array
     {
         $botPhone = StickerMetadataValidator::normalizeWhatsAppTarget((string) (BotSetting::current()->bot_phone ?: '6285713150253'))

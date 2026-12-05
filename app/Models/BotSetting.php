@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\StickerMetadataValidator;
 use Illuminate\Database\Eloquent\Model;
 
 class BotSetting extends Model
@@ -35,6 +36,13 @@ class BotSetting extends Model
         ];
     }
 
+    public function maxDurationSeconds(): int
+    {
+        $configured = (int) ($this->max_duration_seconds ?: StickerMetadataValidator::DEFAULT_MAX_DURATION_SECONDS);
+
+        return max(1, min(StickerMetadataValidator::MAX_DURATION_SECONDS, $configured));
+    }
+
     public static function current(): self
     {
         return self::first() ?? self::create([
@@ -42,7 +50,7 @@ class BotSetting extends Model
             'bot_phone' => '6285713150253',
             'bot_enabled' => false,
             'worker_url' => (string) (config('services.whatsapp_worker.url') ?: 'http://127.0.0.1:4010'),
-            'max_duration_seconds' => 5,
+            'max_duration_seconds' => StickerMetadataValidator::DEFAULT_MAX_DURATION_SECONDS,
             'allow_public_gallery' => true,
             'connection_status' => 'disconnected',
         ]);

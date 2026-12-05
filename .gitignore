@@ -30,3 +30,4 @@ Thumbs.db
 
 /wa-worker/node_modules
 /wa-worker/session
+/wa-worker/auto-relay-state.json

@@ -18,15 +18,16 @@ it('membuat stiker statis baru beserta penyimpanan file dan user_id pemilik', fu
 
     $response = $this->post('/api/stickers', [
         'title' => 'Kucing Kaget',
-        'pack_name' => 'Yume Reaction',
-        'author_name' => 'Rina',
+        'pack_name' => 'Rina',
+        'author_name' => 'https://sticker.yume.tech',
         'emojis' => 'cat',
         'image' => UploadedFile::fake()->image('kucing.png', 512, 512),
     ], ['Accept' => 'application/json']);
 
     $response->assertCreated()
         ->assertJsonPath('data.title', 'Kucing Kaget')
-        ->assertJsonPath('data.pack_name', 'Yume Reaction')
+        ->assertJsonPath('data.pack_name', 'Rina')
+        ->assertJsonPath('data.author_name', 'https://sticker.yume.tech')
         ->assertJsonPath('data.sticker_type', 'static')
         ->assertJsonPath('data.user_id', $owner->id);
 
@@ -40,15 +41,15 @@ it('membuat stiker statis baru beserta penyimpanan file dan user_id pemilik', fu
     ]);
 });
 
-it('membuat audio sticker dengan gambar dan file audio maksimal 5 detik', function (): void {
+it('membuat audio sticker dengan gambar dan file audio maksimal 10 detik', function (): void {
     Storage::fake('public');
     $owner = User::factory()->create();
     Sanctum::actingAs($owner, ['stickers:create']);
 
     $response = $this->post('/api/stickers', [
         'title' => 'Halo Suara',
-        'pack_name' => 'Audio Pack',
-        'author_name' => 'Yume',
+        'pack_name' => 'Yume',
+        'author_name' => 'https://sticker.yume.tech',
         'image' => UploadedFile::fake()->image('halo.png', 512, 512),
         'audio' => UploadedFile::fake()->create('halo.ogg', 120, 'audio/ogg'),
         'audio_duration_ms' => 3500,
@@ -127,8 +128,8 @@ it('menampilkan detail stiker, memperbarui metadata, dan menghapus beserta file 
 
     $this->putJson("/api/stickers/{$sticker->id}", [
         'title' => 'Judul Baru',
-        'pack_name' => 'Pack Baru',
-        'author_name' => 'Pembuat Baru',
+        'pack_name' => 'Pembuat Baru',
+        'author_name' => 'https://sticker.yume.tech',
         'emojis' => 'wave',
         'is_public' => false,
     ])->assertOk()
@@ -152,8 +153,8 @@ it('menolak payload tidak valid pada create, update, dan kirim whatsapp', functi
     $this->post('/api/stickers', [
         'title' => 'A',
         'pack_name' => '',
-        'author_name' => '',
-        'audio_duration_ms' => 7500,
+        'author_name' => 'Custom Author',
+        'audio_duration_ms' => 10500,
     ], ['Accept' => 'application/json'])
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['title', 'pack_name', 'author_name', 'image', 'audio_duration_ms']);
@@ -161,7 +162,7 @@ it('menolak payload tidak valid pada create, update, dan kirim whatsapp', functi
     $this->putJson("/api/stickers/{$sticker->id}", [
         'title' => '',
         'pack_name' => 'P',
-        'author_name' => '',
+        'author_name' => 'Hacked Author',
     ])->assertUnprocessable()
         ->assertJsonValidationErrors(['title', 'pack_name', 'author_name']);
 
@@ -213,15 +214,15 @@ it('meneruskan stiker ke worker whatsapp saat bot aktif dan mengembalikan 503 bi
         ->assertJsonPath('sticker_id', $sticker->id);
 });
 
-it('menerima unggahan video mp4 5 detik untuk dijadikan stiker animasi', function (): void {
+it('menerima unggahan video mp4 hingga 10 detik untuk dijadikan stiker animasi', function (): void {
     Storage::fake('public');
     $owner = User::factory()->create();
     Sanctum::actingAs($owner, ['stickers:create']);
 
     $response = $this->post('/api/stickers', [
         'title' => 'Klip Lucu',
-        'pack_name' => 'Video Pack',
-        'author_name' => 'Yume',
+        'pack_name' => 'Yume',
+        'author_name' => 'https://sticker.yume.tech',
         'image' => UploadedFile::fake()->create('clip.mp4', 500, 'video/mp4'),
     ], ['Accept' => 'application/json']);
 

@@ -12,11 +12,11 @@ Route::post('register/otp', [AuthController::class, 'registerWithOtp']);
 Route::post('auth/firebase', [AuthController::class, 'firebaseLogin']);
 Route::post('auth/otp/request', [AuthController::class, 'requestOtp']);
 Route::post('auth/otp/verify', [AuthController::class, 'verifyOtp']);
-Route::post('studio/guest', [StickerController::class, 'createGuest']);
-Route::post('studio/guest/send-whatsapp', [StickerController::class, 'sendGuestWhatsApp']);
+Route::post('studio/guest', [StickerController::class, 'createGuest'])->middleware('throttle:sticker-create');
+Route::post('studio/guest/send-whatsapp', [StickerController::class, 'sendGuestWhatsApp'])->middleware('throttle:sticker-send');
 Route::get('gallery/public', [StickerController::class, 'browsePublic']);
 Route::get('gallery/public/{id}', [StickerController::class, 'readPublic']);
-Route::post('gallery/public/{id}/send-whatsapp', [StickerController::class, 'sendPublicWhatsApp']);
+Route::post('gallery/public/{id}/send-whatsapp', [StickerController::class, 'sendPublicWhatsApp'])->middleware('throttle:sticker-send');
 
 // Internal WA worker bridge endpoints
 Route::post('wa-worker/link', [WhatsAppBridgeController::class, 'linkFromWorker']);
@@ -27,7 +27,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('profile', [AuthController::class, 'profile']);
     Route::post('whatsapp/link-code', [WhatsAppBridgeController::class, 'generateLinkCode']);
 
-    Route::middleware('abilities:stickers:create')->group(function (): void {
+    Route::middleware(['abilities:stickers:create', 'throttle:sticker-create'])->group(function (): void {
         Route::post('/stickers', [StickerController::class, 'add']);
     });
 
@@ -44,7 +44,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
         Route::delete('/stickers/{id}', [StickerController::class, 'delete']);
     });
 
-    Route::middleware('abilities:stickers:send')->group(function (): void {
+    Route::middleware(['abilities:stickers:send', 'throttle:sticker-send'])->group(function (): void {
         Route::post('/stickers/{id}/send-whatsapp', [StickerController::class, 'sendWhatsApp']);
     });
 

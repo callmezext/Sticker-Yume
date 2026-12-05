@@ -2,14 +2,14 @@
 
 use App\Support\StickerMetadataValidator;
 
-test('memvalidasi batas durasi audio stiker maksimal 5 detik', function (?int $durationMs, bool $expected): void {
+test('memvalidasi batas durasi audio stiker maksimal 10 detik', function (?int $durationMs, bool $expected): void {
     expect(StickerMetadataValidator::isAudioDurationAllowed($durationMs))->toBe($expected);
 })->with([
     'tanpa audio' => [null, true],
     '1 detik valid' => [1000, true],
-    'tepat 5 detik valid' => [5000, true],
+    'tepat 10 detik valid' => [10000, true],
     'nol tidak valid' => [0, false],
-    'melebihi 5 detik ditolak' => [5001, false],
+    'melebihi 10 detik ditolak' => [10001, false],
 ]);
 
 test('menormalisasi nomor whatsapp ke format internasional 62', function (string $input, ?string $expected): void {

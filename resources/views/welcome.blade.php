@@ -4,7 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>YUME STICKER - Kirim media, dapat stiker WhatsApp</title>
-    <meta name="description" content="Unggah gambar, GIF, atau video 5 detik dengan audio opsional atau rekaman VN. Dikonversi ke stiker WebP 512x512 siap pakai.">
+    <meta name="description" content="Unggah gambar, GIF, atau video {{ $maxDurationSeconds ?? 10 }} detik dengan audio opsional atau rekaman VN. Dikonversi ke stiker WebP 512x512 siap pakai.">
+    <script>window.__YUME_CONFIG__ = { maxDurationSeconds: {{ (int) ($maxDurationSeconds ?? 10) }}, botPhone: '{{ $botPhone ?? '6285713150253' }}' };</script>
     {{ \Illuminate\Support\Facades\Vite::fonts() }}
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
@@ -78,7 +79,7 @@
                     Unggah media, dapat stiker.
                 </h1>
                 <p class="mt-1.5 text-xs leading-relaxed text-[var(--color-muted)] sm:mt-2.5 sm:text-sm">
-                    Pilih gambar, GIF, atau video maksimal 5 detik. Tambahkan audio atau rekam VN langsung (opsional jika video sudah bersuara).
+                    Pilih gambar, GIF, atau video maksimal <span x-text="maxDurationSeconds">{{ $maxDurationSeconds ?? 10 }}</span> detik. Tambahkan audio atau rekam VN langsung (opsional jika video sudah bersuara).
                 </p>
             </div>
 
@@ -86,7 +87,7 @@
             <div class="hs-card mt-4 p-4 sm:mt-7 sm:p-5">
                 <form @submit.prevent="submitCreate()" class="space-y-3 sm:space-y-4" novalidate>
                         <div class="flex items-baseline justify-between gap-3">
-                            <label for="st-image" class="text-sm font-semibold">Gambar, GIF, atau Video (maks 5 dtk)</label>
+                            <label for="st-image" class="text-sm font-semibold">Gambar, GIF, atau Video (maks <span x-text="maxDurationSeconds">{{ $maxDurationSeconds ?? 10 }}</span> dtk)</label>
                             <span class="text-xs text-[var(--color-muted)]">Wajib</span>
                         </div>
 
@@ -130,7 +131,7 @@
                         <!-- Optional Audio: Choose File OR Record VN -->
                         <div class="space-y-2">
                             <div class="flex items-baseline justify-between gap-3">
-                                <span class="text-sm font-semibold">Suara / VN (maks 5 dtk)</span>
+                                <span class="text-sm font-semibold">Suara / VN (maks <span x-text="maxDurationSeconds">{{ $maxDurationSeconds ?? 10 }}</span> dtk)</span>
                                 <span class="text-xs text-[var(--color-muted)]" x-text="mediaIsVideo ? 'Opsional (otomatis ambil audio video)' : 'Opsional'"></span>
                             </div>
 
@@ -172,7 +173,7 @@
                                         </span>
                                         <div class="min-w-0">
                                             <p class="truncate text-xs font-semibold text-white" x-text="audioFile ? audioFile.name : 'Pilih file suara / audio'"></p>
-                                            <p class="truncate text-[11px] text-[var(--color-muted)]" x-text="audioFile ? formatBytes(audioFile.size) : 'MP3, OGG, WAV, M4A, WebM (maks 5 dtk)'"></p>
+                                            <p class="truncate text-[11px] text-[var(--color-muted)]" x-text="audioFile ? formatBytes(audioFile.size) : 'MP3, OGG, WAV, M4A, WebM (maks ' + maxDurationSeconds + ' dtk)'"></p>
                                         </div>
                                     </div>
                                     <span class="yg-choose-pill" x-text="audioFile ? 'Ganti' : 'Choose Audio'"></span>
@@ -186,7 +187,7 @@
                                     class="hs-btn flex-1 text-xs"
                                     :class="vnRecording ? 'hs-btn-danger' : ''"
                                 >
-                                    <span x-text="vnRecording ? 'Hentikan Rekaman (' + (vnElapsedMs / 1000).toFixed(1) + 's / 5.0s)' : 'Mulai Rekam VN (maks 5 detik)'"></span>
+                                    <span x-text="vnRecording ? 'Hentikan Rekaman (' + (vnElapsedMs / 1000).toFixed(1) + 's / ' + maxDurationSeconds.toFixed(1) + 's)' : 'Mulai Rekam VN (maks ' + maxDurationSeconds + ' detik)'"></span>
                                 </button>
                                 <button
                                     x-show="audioFile && !vnRecording"
@@ -205,17 +206,77 @@
                             </p>
                         </div>
 
-                        <!-- Live Media + Audio Preview -->
-                        <div x-show="mediaPreviewUrl || audioPreviewUrl" x-cloak class="flex items-center gap-3 rounded-lg border border-[var(--color-line)] bg-[var(--color-bg)] p-3">
-                            <template x-if="mediaPreviewUrl && !mediaIsVideo">
-                                <img :src="mediaPreviewUrl" alt="Preview stiker" class="h-16 w-16 shrink-0 rounded object-contain">
-                            </template>
-                            <template x-if="mediaPreviewUrl && mediaIsVideo">
-                                <video :src="mediaPreviewUrl" muted autoplay loop playsinline class="h-16 w-16 shrink-0 rounded object-cover"></video>
-                            </template>
-                            <div class="min-w-0 flex-1 space-y-1.5">
-                                <p class="text-xs text-[var(--color-muted)]" x-text="mediaIsVideo ? 'Video akan dikonversi ke WebP animasi 512x512.' : 'Gambar akan dikonversi ke WebP 512x512.'"></p>
-                                <audio x-show="audioPreviewUrl" :src="audioPreviewUrl" controls class="h-8 w-full"></audio>
+                        <!-- Live Media + Audio Preview + Trim Depan/Belakang -->
+                        <div x-show="mediaPreviewUrl || audioPreviewUrl" x-cloak class="space-y-3 rounded-lg border border-[var(--color-line)] bg-[var(--color-bg)] p-3">
+                            <div class="flex items-center gap-3">
+                                <template x-if="mediaPreviewUrl && !mediaIsVideo">
+                                    <img :src="mediaPreviewUrl" alt="Preview stiker" class="h-16 w-16 shrink-0 rounded object-contain">
+                                </template>
+                                <template x-if="mediaPreviewUrl && mediaIsVideo">
+                                    <video x-ref="studioVideoPreview" :src="mediaPreviewUrl" @timeupdate="onPreviewTimeUpdate('media', $event)" muted autoplay loop playsinline class="h-16 w-16 shrink-0 rounded object-cover"></video>
+                                </template>
+                                <div class="min-w-0 flex-1 space-y-1.5">
+                                    <p class="text-xs text-[var(--color-muted)]" x-text="mediaIsVideo ? 'Video akan dikonversi ke WebP animasi 512x512.' : 'Gambar akan dikonversi ke WebP 512x512.'"></p>
+                                    <audio x-ref="studioAudioPreview" x-show="audioPreviewUrl" :src="audioPreviewUrl" @timeupdate="onPreviewTimeUpdate('audio', $event)" controls class="h-8 w-full"></audio>
+                                </div>
+                            </div>
+
+                            <!-- Video Trim Controls -->
+                            <div x-show="mediaIsVideo && mediaDurationMs > 0" x-cloak class="space-y-2 border-t border-[var(--color-line)] pt-2.5">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <span class="text-xs font-semibold">Potong Video (Depan &amp; Belakang)</span>
+                                    <span class="yg-mono text-[11px] text-[var(--color-muted)]" x-text="formatTrimTime(mediaStartMs) + ' – ' + formatTrimTime(mediaEndMs) + ' (' + ((mediaEndMs - mediaStartMs) / 1000).toFixed(1) + ' / ' + maxDurationSeconds + ' dtk)'"></span>
+                                </div>
+                                <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                    <div class="space-y-1">
+                                        <div class="flex items-center justify-between text-[11px] text-[var(--color-muted)]">
+                                            <label for="vid-trim-start">Mulai (depan)</label>
+                                            <input type="number" step="0.1" min="0" :max="Math.max(0, (mediaDurationMs - 200) / 1000).toFixed(1)" :value="(mediaStartMs / 1000).toFixed(1)" @change="setTrimSeconds('media', 'start', $event.target.value)" class="hs-input yg-mono w-16 px-1.5 py-0.5 text-right text-[11px]">
+                                        </div>
+                                        <input id="vid-trim-start" type="range" min="0" :max="Math.max(0, mediaDurationMs - 200)" step="100" :value="mediaStartMs" @input="updateTrim('media', 'start', $event.target.value)" class="w-full accent-[var(--color-ink)]">
+                                    </div>
+                                    <div class="space-y-1">
+                                        <div class="flex items-center justify-between text-[11px] text-[var(--color-muted)]">
+                                            <label for="vid-trim-end">Selesai (belakang)</label>
+                                            <input type="number" step="0.1" min="0.2" :max="(mediaDurationMs / 1000).toFixed(1)" :value="(mediaEndMs / 1000).toFixed(1)" @change="setTrimSeconds('media', 'end', $event.target.value)" class="hs-input yg-mono w-16 px-1.5 py-0.5 text-right text-[11px]">
+                                        </div>
+                                        <input id="vid-trim-end" type="range" :min="Math.min(200, mediaDurationMs)" :max="mediaDurationMs" step="100" :value="mediaEndMs" @input="updateTrim('media', 'end', $event.target.value)" class="w-full accent-[var(--color-ink)]">
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <button type="button" @click="previewTrim('media')" class="hs-btn px-2.5 py-1 text-[11px]">Preview Potongan Video</button>
+                                    <button type="button" @click="resetTrim('media')" class="text-[11px] text-[var(--color-muted)] underline">Reset</button>
+                                </div>
+                                <p x-show="createErrors.media_end_ms" x-cloak class="text-xs font-medium text-[var(--color-danger)]" x-text="createErrors.media_end_ms?.[0]"></p>
+                            </div>
+
+                            <!-- Audio Trim Controls -->
+                            <div x-show="audioPreviewUrl && audioDurationTotalMs > 0" x-cloak class="space-y-2 border-t border-[var(--color-line)] pt-2.5">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <span class="text-xs font-semibold">Potong Suara / Audio (Depan &amp; Belakang)</span>
+                                    <span class="yg-mono text-[11px] text-[var(--color-muted)]" x-text="formatTrimTime(audioStartMs) + ' – ' + formatTrimTime(audioEndMs) + ' (' + ((audioEndMs - audioStartMs) / 1000).toFixed(1) + ' / ' + maxDurationSeconds + ' dtk)'"></span>
+                                </div>
+                                <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                    <div class="space-y-1">
+                                        <div class="flex items-center justify-between text-[11px] text-[var(--color-muted)]">
+                                            <label for="aud-trim-start">Mulai (depan)</label>
+                                            <input type="number" step="0.1" min="0" :max="Math.max(0, (audioDurationTotalMs - 200) / 1000).toFixed(1)" :value="(audioStartMs / 1000).toFixed(1)" @change="setTrimSeconds('audio', 'start', $event.target.value)" class="hs-input yg-mono w-16 px-1.5 py-0.5 text-right text-[11px]">
+                                        </div>
+                                        <input id="aud-trim-start" type="range" min="0" :max="Math.max(0, audioDurationTotalMs - 200)" step="100" :value="audioStartMs" @input="updateTrim('audio', 'start', $event.target.value)" class="w-full accent-[var(--color-ink)]">
+                                    </div>
+                                    <div class="space-y-1">
+                                        <div class="flex items-center justify-between text-[11px] text-[var(--color-muted)]">
+                                            <label for="aud-trim-end">Selesai (belakang)</label>
+                                            <input type="number" step="0.1" min="0.2" :max="(audioDurationTotalMs / 1000).toFixed(1)" :value="(audioEndMs / 1000).toFixed(1)" @change="setTrimSeconds('audio', 'end', $event.target.value)" class="hs-input yg-mono w-16 px-1.5 py-0.5 text-right text-[11px]">
+                                        </div>
+                                        <input id="aud-trim-end" type="range" :min="Math.min(200, audioDurationTotalMs)" :max="audioDurationTotalMs" step="100" :value="audioEndMs" @input="updateTrim('audio', 'end', $event.target.value)" class="w-full accent-[var(--color-ink)]">
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <button type="button" @click="previewTrim('audio')" class="hs-btn px-2.5 py-1 text-[11px]">Putar Potongan Audio</button>
+                                    <button type="button" @click="resetTrim('audio')" class="text-[11px] text-[var(--color-muted)] underline">Reset</button>
+                                </div>
+                                <p x-show="createErrors.audio_end_ms" x-cloak class="text-xs font-medium text-[var(--color-danger)]" x-text="createErrors.audio_end_ms?.[0]"></p>
                             </div>
                         </div>
 
@@ -227,13 +288,17 @@
 
                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <div>
-                                <label for="st-pack" class="block text-sm font-semibold">Nama pack</label>
-                                <input id="st-pack" type="text" x-model="createForm.pack_name" placeholder="Yume Pack" class="hs-input mt-1.5 w-full min-h-[44px] px-3 py-2 text-sm" required>
+                                <label for="st-pack" class="block text-sm font-semibold">Author / Nama Pack</label>
+                                <input id="st-pack" type="text" x-model="createForm.pack_name" placeholder="Nama Anda / Nama pack" class="hs-input mt-1.5 w-full min-h-[44px] px-3 py-2 text-sm" required>
                                 <p x-show="createErrors.pack_name" x-cloak class="mt-1 text-xs font-medium text-[var(--color-danger)]" x-text="createErrors.pack_name?.[0]"></p>
                             </div>
                             <div>
-                                <label for="st-author" class="block text-sm font-semibold">Author</label>
-                                <input id="st-author" type="text" x-model="createForm.author_name" placeholder="Nama pembuat" class="hs-input mt-1.5 w-full min-h-[44px] px-3 py-2 text-sm" required>
+                                <label for="st-author" class="block text-sm font-semibold">Watermark Author</label>
+                                <input id="st-author" type="text" x-model="createForm.author_name" :readonly="!isAdmin()" :class="!isAdmin() ? 'opacity-75 cursor-not-allowed' : ''" placeholder="https://sticker.yume.tech" class="hs-input yg-mono mt-1.5 w-full min-h-[44px] px-3 py-2 text-xs" required>
+                                <p x-show="!isAdmin()" class="mt-1 text-[11px] text-[var(--color-muted)]">
+                                    Dilarang menghilangkan watermark. Ingin ubah?
+                                    <a :href="adminWatermarkChatUrl()" target="_blank" rel="noopener" class="font-semibold text-[var(--color-ink)] underline">Chat Admin</a>
+                                </p>
                                 <p x-show="createErrors.author_name" x-cloak class="mt-1 text-xs font-medium text-[var(--color-danger)]" x-text="createErrors.author_name?.[0]"></p>
                             </div>
                         </div>
@@ -293,7 +358,7 @@
                     </div>
                     <div class="min-w-0 flex-1">
                         <p class="truncate text-sm font-semibold" x-text="guestResult?.title"></p>
-                        <p class="truncate text-xs text-[var(--color-muted)]">Pack: <span class="text-[var(--color-ink)]" x-text="guestResult?.pack_name"></span></p>
+                        <p class="truncate text-xs text-[var(--color-muted)]">Author: <span class="text-[var(--color-ink)]" x-text="guestResult?.pack_name"></span> · <span class="yg-mono text-[11px]" x-text="guestResult?.author_name"></span></p>
                         <p class="mt-0.5 text-[11px] text-[var(--color-muted)] yg-tabular" x-text="formatBytes(guestResult?.file_size)"></p>
                     </div>
                 </div>
@@ -338,7 +403,7 @@
                 <ol class="mt-3 space-y-2.5 text-sm text-[var(--color-muted)]">
                     <li class="flex gap-2.5">
                         <span class="yg-mono text-xs font-semibold text-[var(--color-ink)]">1.</span>
-                        <span>Pilih gambar, GIF, atau video 5 detik, lalu tambahkan audio atau rekam VN langsung (bisa tanpa login).</span>
+                        <span>Pilih gambar, GIF, atau video <span x-text="maxDurationSeconds">{{ $maxDurationSeconds ?? 10 }}</span> detik, lalu tambahkan audio atau rekam VN langsung (bisa tanpa login).</span>
                     </li>
                     <li class="flex gap-2.5">
                         <span class="yg-mono text-xs font-semibold text-[var(--color-ink)]">2.</span>
@@ -968,12 +1033,18 @@
                 </div>
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
-                        <label for="edit-pack" class="block text-xs font-semibold">Nama Pack</label>
+                        <label for="edit-pack" class="block text-xs font-semibold">Author / Nama Pack</label>
                         <input id="edit-pack" type="text" x-model="editForm.pack_name" class="hs-input mt-1 w-full min-h-[44px] px-3 py-2 text-sm" required>
+                        <p x-show="editErrors.pack_name" x-cloak class="mt-1 text-xs font-medium text-[var(--color-danger)]" x-text="editErrors.pack_name?.[0]"></p>
                     </div>
                     <div>
-                        <label for="edit-author" class="block text-xs font-semibold">Author</label>
-                        <input id="edit-author" type="text" x-model="editForm.author_name" class="hs-input mt-1 w-full min-h-[44px] px-3 py-2 text-sm" required>
+                        <label for="edit-author" class="block text-xs font-semibold">Watermark Author</label>
+                        <input id="edit-author" type="text" x-model="editForm.author_name" :readonly="!isAdmin()" :class="!isAdmin() ? 'opacity-75 cursor-not-allowed' : ''" class="hs-input yg-mono mt-1 w-full min-h-[44px] px-3 py-2 text-xs" required>
+                        <p x-show="!isAdmin()" class="mt-1 text-[11px] text-[var(--color-muted)]">
+                            Wajib watermark. Ubah?
+                            <a :href="adminWatermarkChatUrl()" target="_blank" rel="noopener" class="font-semibold text-[var(--color-ink)] underline">Chat Admin</a>
+                        </p>
+                        <p x-show="editErrors.author_name" x-cloak class="mt-1 text-xs font-medium text-[var(--color-danger)]" x-text="editErrors.author_name?.[0]"></p>
                     </div>
                 </div>
                 <label class="flex cursor-pointer items-center gap-2 text-xs text-[var(--color-muted)]">
@@ -1014,7 +1085,7 @@
                             <span x-show="detailSticker.share_code" class="yg-mono rounded bg-[var(--color-bg)] px-1.5 py-0.5 text-[10px] text-[var(--color-ink)]" x-text="detailSticker.share_code"></span>
                         </div>
                         <h3 class="mt-1.5 text-lg font-bold" x-text="detailSticker.title"></h3>
-                        <p class="text-xs text-[var(--color-muted)]">Pack <span class="text-[var(--color-ink)]" x-text="detailSticker.pack_name"></span> oleh <span class="text-[var(--color-ink)]" x-text="detailSticker.author_name"></span></p>
+                        <p class="text-xs text-[var(--color-muted)]">Author: <span class="text-[var(--color-ink)]" x-text="detailSticker.pack_name"></span> · Watermark: <span class="yg-mono text-[var(--color-ink)]" x-text="detailSticker.author_name"></span></p>
                         <p class="yg-mono mt-1 text-[11px] text-[var(--color-muted)] yg-tabular">ID #<span x-text="detailSticker.id"></span> / <span x-text="detailSticker.mime_type"></span> / <span x-text="formatBytes(detailSticker.file_size)"></span></p>
                     </div>
                     <div x-show="detailSticker.audio_url"><audio :src="detailSticker.audio_url" controls class="w-full"></audio></div>

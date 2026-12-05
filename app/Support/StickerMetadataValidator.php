@@ -4,15 +4,23 @@ namespace App\Support;
 
 class StickerMetadataValidator
 {
-    public const int MAX_AUDIO_DURATION_MS = 5000;
+    public const int DEFAULT_MAX_DURATION_SECONDS = 10;
 
-    public static function isAudioDurationAllowed(?int $durationMs): bool
+    public const int MAX_DURATION_SECONDS = 10;
+
+    public const int MAX_AUDIO_DURATION_MS = 10000;
+
+    public const string DEFAULT_AUTHOR_WATERMARK = 'https://sticker.yume.tech';
+
+    public static function isAudioDurationAllowed(?int $durationMs, ?int $maxDurationMs = null): bool
     {
         if ($durationMs === null) {
             return true;
         }
 
-        return $durationMs > 0 && $durationMs <= self::MAX_AUDIO_DURATION_MS;
+        $limitMs = $maxDurationMs ?? self::MAX_AUDIO_DURATION_MS;
+
+        return $durationMs > 0 && $durationMs <= $limitMs;
     }
 
     public static function normalizeWhatsAppTarget(string $phone): ?string
