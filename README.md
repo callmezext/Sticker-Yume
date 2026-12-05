@@ -4,7 +4,7 @@ Aplikasi full-stack **Sticker & Audio Sticker Studio** berbasis **Laravel 13**, 
 
 - **Live Demo:** https://sticker.yume.tech
 - **OpenAPI Docs:** https://sticker.yume.tech/docs/api
-- **Repository:** https://github.com/callmezext/YUME-API
+- **Repository:** https://github.com/callmezext/Sticker-Yume
 
 ---
 
@@ -52,7 +52,7 @@ Gunakan daftar ini saat menyusun atau mengumpulkan laporan praktikum:
 1. **Identitas Praktikan** pada [LAPORAN_PRAKTIKUM.md](./LAPORAN_PRAKTIKUM.md):
    - Isi Nama Lengkap, NIM, Kelas, Mata Kuliah, dan Nama Dosen/Asisten.
 2. **Tautan Proyek:**
-   - Repository GitHub: `https://github.com/callmezext/YUME-API`
+   - Repository GitHub: `https://github.com/callmezext/Sticker-Yume`
    - URL Aplikasi Live: `https://sticker.yume.tech`
    - Dokumentasi OpenAPI: `https://sticker.yume.tech/docs/api`
 3. **Screenshot Pengujian 6 Syarat Wajib API (Postman / Web / Terminal):**
