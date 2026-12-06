@@ -4,11 +4,11 @@
 
 | Field | Keterangan |
 | --- | --- |
-| Nama Lengkap | `[NAMA LENGKAP]` |
-| NIM | `[NIM]` |
-| Kelas | `[KELAS]` |
-| Mata Kuliah | `[MATA KULIAH]` |
-| Dosen / Asisten | `[DOSEN / ASISTEN]` |
+| Nama Lengkap | `Guntur Afandi` |
+| NIM | `362558302129` |
+| Kelas | `TRPL 2E` |
+| Mata Kuliah | `Intropabilitas` |
+| Dosen / Asisten | `Pak Rivaldi` |
 | Repository GitHub | https://github.com/callmezext/YUME-API |
 
 ---
