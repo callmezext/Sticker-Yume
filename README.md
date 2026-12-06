@@ -5,6 +5,7 @@ Aplikasi full-stack **Sticker & Audio Sticker Studio** berbasis **Laravel 13**, 
 - **Live Demo:** https://sticker.yume.tech
 - **OpenAPI Docs:** https://sticker.yume.tech/docs/api
 - **Repository:** https://github.com/callmezext/Sticker-Yume
+- - **Saluran:** [https://github.com/callmezext/Sticker-Yume](https://whatsapp.com/channel/0029Vb9eUss2UPBAs5r0QC1s)
 
 ---
 
